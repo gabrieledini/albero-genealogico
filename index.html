@@ -211,18 +211,56 @@ textarea{min-height:90px}
 </dialog>
 
 <style>
-#dGraph{width:96vw;max-width:96vw;height:92vh;max-height:92vh}
-#dGraph .dlg{height:100%;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+#dGraph{width:98vw;max-width:98vw;height:94vh;max-height:94vh}
+#dGraph .dlg{height:100%;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:10px;padding:14px}
 .gtop{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.gtop .row{margin:0}
+.gsrch{position:relative;flex:1 1 220px;max-width:360px}
+#gRes{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0004;max-height:50vh;overflow:auto}
+#gRes:empty{display:none}
+#gRes button{display:block;width:100%;text-align:left;border:0;min-height:40px;height:auto;padding:6px 10px}
+#gRes small{display:block;color:var(--mut)}
 #gSum{margin:0}#gSum b{color:var(--acc)}
-#gBox{overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
-#gBox svg{display:block}
-#gIso{margin:0;max-height:100px;overflow:auto}
-.node.iso rect{stroke:var(--acc);stroke-width:3;stroke-dasharray:7 4}
+#gStage{position:relative;min-height:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+#gBox{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#gBox.drag{cursor:grabbing}
+#gSvg{display:block;width:100%;height:100%}
+.zctl{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zctl button{width:44px;padding:0;font-size:22px;box-shadow:0 2px 8px #0003}
+/* schede del grafo */
+.gc{--sx:var(--mut);width:100%;height:100%;box-sizing:border-box;padding:7px 10px 6px 10px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--sx);border-radius:10px;box-shadow:0 2px 6px #0000000f;display:flex;flex-direction:column;gap:2px;overflow:hidden;cursor:pointer;font:13px/1.3 Figtree,system-ui,sans-serif;color:var(--ink)}
+.gc:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.gc.M{--sx:#4a7fb5}.gc.F{--sx:#c8644a}
+.gc .gh{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.gc .yr{font-size:11.5px;font-weight:700;color:var(--mut);background:var(--bg);padding:1px 7px;border-radius:4px;white-space:nowrap}
+.gc .bd{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;padding:2px 7px;border-radius:10px;color:#fff;background:var(--leaf);white-space:nowrap}
+.gc .bd.x{background:var(--acc)}
+.gc .gt{font-weight:700;font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.gc .gl{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc .gf{margin-top:auto;display:flex;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding-top:4px;font-size:11.5px}
+.gc .gf span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.gc .ct{color:var(--mut);background:var(--bg);padding:0 6px;border-radius:9px;white-space:nowrap;flex-shrink:0}
+.gc.iso{border:2px dashed var(--acc);border-left:6px solid var(--sx)}
+.gc.root{box-shadow:0 0 0 2px var(--leaf)}
+.gn.sel .gc{border:2px solid var(--acc);border-left:6px solid var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+.gn.rel .gc{border-color:var(--acc)}
+#gSvg.focus .gn:not(.sel):not(.rel){opacity:.4}
+#gSvg.focus .lnk,#gSvg.focus .slnk{opacity:.25}
+#gSvg .lnk.hl,#gSvg .slnk.hl{opacity:1;stroke:var(--acc);stroke-width:2.6}
 .slnk{fill:none;stroke:var(--mut);stroke-width:1.6;stroke-dasharray:4 3}
 .gfr{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:5 5}
-.gfl{font:600 13px Figtree,sans-serif;fill:var(--acc)}
+.gfl{font:600 14px Figtree,sans-serif;fill:var(--acc)}
+.gml{font:600 14px Figtree,sans-serif;fill:var(--mut)}
+/* pannello di dettaglio */
+#gSheet{position:absolute;top:10px;right:10px;bottom:10px;width:min(340px,calc(100% - 20px));z-index:3;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0004;padding:16px;overflow:auto}
+#gSheet[hidden]{display:none}
+#gSheet h2{font-size:26px;padding-right:44px}
+#gSheet .x{position:absolute;top:8px;right:8px;width:44px;padding:0}
+#gSheet .facts{margin:10px 0}
+#gSheet .chips{margin:4px 0 10px}
+#gSheet .row{margin:6px 0 12px}
+@media(max-width:620px){#gSheet{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}.zctl{bottom:auto;top:10px}
+  #dGraph .dlg{padding:10px;gap:8px}#gIso{max-height:52px}.leg>span:last-child{display:none}}
+#gIso{margin:0;max-height:96px;overflow:auto}
 .leg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
 .leg i{display:inline-block;width:22px;height:0;border-top:2px solid var(--leaf);vertical-align:middle;margin-right:5px}
 .leg i.s{border-top:2px dashed var(--mut)}
@@ -232,16 +270,32 @@ textarea{min-height:90px}
   <div class="dlg">
     <div class="gtop">
       <h2>Grafo generale</h2>
-      <span class="row"><button id="gOut" aria-label="Riduci">−</button><button id="gFit">Adatta</button><button id="gIn" aria-label="Ingrandisci">+</button></span>
+      <div class="gsrch"><input id="gQ" type="search" placeholder="Cerca nel grafo" autocomplete="off" aria-label="Cerca una persona nel grafo"><ul id="gRes"></ul></div>
+      <button id="gClose" autofocus>Chiudi</button>
     </div>
     <p class="hint" id="gSum"></p>
-    <div id="gBox"><svg id="gSvg" role="img" aria-label="Grafo di tutte le persone"></svg></div>
-    <div class="chips" id="gIso"></div>
-    <div class="end">
-      <span class="leg"><span><i></i>genitore – figlio</span><span><i class="s"></i>coniugi</span><span><i class="x"></i>non collegato all'albero principale</span></span>
-      <button id="gClose">Chiudi</button>
+    <div id="gStage">
+      <div id="gBox"><svg id="gSvg" role="img" aria-label="Grafo di tutte le persone"><g id="gView"></g></svg></div>
+      <div class="zctl">
+        <button id="gIn" aria-label="Ingrandisci" title="Ingrandisci">+</button>
+        <button id="gOut" aria-label="Riduci" title="Riduci">−</button>
+        <button id="gFit" aria-label="Adatta allo schermo" title="Adatta allo schermo">⤢</button>
+      </div>
+      <aside id="gSheet" hidden aria-live="polite"><button class="x" id="gsClose" aria-label="Chiudi dettaglio">✕</button><div id="gsBody"></div></aside>
     </div>
+    <div class="chips" id="gIso"></div>
+    <div class="leg"><span><i></i>genitore – figlio</span><span><i class="s"></i>coniugi</span><span><i class="x"></i>non collegato all'albero principale</span><span>Trascina per spostarti, rotellina o due dita per lo zoom, tocca una scheda per i dettagli.</span></div>
   </div>
+</dialog>
+
+<dialog id="dDel">
+  <form id="fDel">
+    <h2>Eliminare?</h2>
+    <p id="xTxt" style="margin:0"></p>
+    <label>Password di accesso<input type="password" id="xPw" autocomplete="current-password"></label>
+    <p class="hint" id="xErr" role="alert" style="color:var(--acc);font-weight:600;min-height:1.4em"></p>
+    <div class="end"><span></span><span><button type="button" id="xNo">Annulla</button><button class="pri" type="submit">Elimina</button></span></div>
+  </form>
 </dialog>
 
 <dialog id="dInst">
@@ -328,7 +382,7 @@ $('bOut').onclick=()=>logout();
 const W=210,H=58,GX=46,GY=12,MAXG=6;
 function render(){
   const ids=Object.keys(P);
-  if(root&&!P[root])root=null;
+  if(root&&ids.length&&!P[root])root=null;
   if(!root&&ids.length)root=ids.sort((a,b)=>(yr(P[a].nd)||'0').localeCompare(yr(P[b].nd)||'0'))[ids.length-1];
   if(sel&&!P[sel])sel=null;
   if(!sel)sel=root;
@@ -336,6 +390,7 @@ function render(){
   $('svg').style.display=ids.length?'block':'none';
   if(ids.length)drawTree();
   drawDetail();
+  if($('dGraph').open)drawGraph(true);
 }
 function drawTree(){
   // build generations: slots[g][i] = id | null(add) | undefined(none)
@@ -429,14 +484,27 @@ $('fEdit').addEventListener('submit',async e=>{
   if(!root){root=p.id;lsSet(LSR,root)}
   sel=p.id;render();
 });
-$('eDel').onclick=async()=>{
-  const id=editing.id;const p=P[id];if(!p)return;
+async function doDelete(id){
+  const p=P[id];if(!p)return;
   const touched=Object.values(P).filter(x=>x.padre===id||x.madre===id||x.coniugi?.includes(id)).map(x=>({...x}));
-  $('dEdit').close();
   for(const x of touched){const c={...x};if(c.padre===id)c.padre='';if(c.madre===id)c.madre='';if(c.coniugi)c.coniugi=c.coniugi.filter(k=>k!==id);await put(c)}
-  await remove(id);if(sel===id)sel=null;if(root===id)root=null;render();
+  await remove(id);if(sel===id)sel=null;if(root===id)root=null;if(gSel===id)gSel=null;render();
   undo={p,touched};toast('Eliminata: '+full(p));
-};
+}
+// l'eliminazione va confermata con la password di accesso
+let delId=null;
+function askDelete(id){
+  const p=P[id];if(!p)return;delId=id;
+  $('xTxt').textContent='Stai eliminando '+full(p)+'. Verranno tolti anche i suoi legami con genitori, figli e coniugi. Per confermare inserisci la password con cui accedi.';
+  $('xPw').value='';$('xErr').textContent='';$('dDel').showModal();setTimeout(()=>$('xPw').focus(),50);
+}
+$('eDel').onclick=()=>{const id=editing.id;$('dEdit').close();askDelete(id)};
+$('xNo').onclick=()=>$('dDel').close();
+$('fDel').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!pw||$('xPw').value!==pw){$('xErr').textContent='Password errata: nessuna eliminazione.';$('xPw').select();return}
+  $('dDel').close();const id=delId;delId=null;await doDelete(id);
+});
 function toast(t){$('tTxt').textContent=t;$('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>{$('toast').style.display='none';undo=null},7000)}
 $('tUndo').onclick=async()=>{if(!undo)return;const u=undo;undo=null;$('toast').style.display='none';await put(u.p);for(const x of u.touched)await put(x);sel=u.p.id;render()};
 
@@ -455,8 +523,8 @@ $('list').onclick=e=>{const b=e.target.closest('[data-go]');if(b){sel=b.dataset.
 $('lClose').onclick=()=>$('dList').close();
 
 /* ---------- grafo generale ---------- */
-const GW=170,GH=46,GSX=14,GRY=64,GPAD=20,GTOP=30,GCG=70;
-let gz=1,gW=0,gH=0;
+const GW=230,GH=108,GSX=16,GRY=72,GPAD=30,GTOP=36,GCG=90;
+let gW=1,gH=1,gSel=null,gPos={},gG=null,gT={x:0,y:0,k:1};
 function buildGraph(){
   const ids=Object.keys(P),adj={},ch={},sp={},par={};
   ids.forEach(i=>{adj[i]=new Set();ch[i]=[];sp[i]=new Set();par[i]=[]});
@@ -506,48 +574,118 @@ function layoutComp(start,G,pos,x0){
   q.forEach(i=>pos[i]={x:x0+X[i]-GW/2-minL,y:GPAD+GTOP+gen[i]*(GH+GRY)});
   return {w:maxR-minL,rows:rows.length};
 }
-function drawGraph(){
-  const ids=Object.keys(P);
-  if(!ids.length){$('gSum').textContent='Nessuna persona.';$('gSvg').innerHTML='';$('gIso').innerHTML='';gW=gH=1;return}
-  const G=buildGraph(),pos={},frames=[];let x0=GPAD,maxRows=0;
+function gCard(p,G,isIso){
+  const nk=G.ch[p.id].length,ns=G.sp[p.id].size;
+  const nasc=[p.nd,p.nl].filter(Boolean).join(' · '),mort=[p.md,p.ml].filter(Boolean).join(' · ');
+  const cnt=[nk?nk+(nk===1?' figlio':' figli'):'',ns?ns+(ns===1?' coniuge':' coniugi'):''].filter(Boolean).join(' · ');
+  const bd=isIso?'<span class="bd x">Non collegato</span>':p.id===root?'<span class="bd">Radice</span>':'';
+  return `<div xmlns="http://www.w3.org/1999/xhtml" class="gc ${p.sesso||'U'}${isIso?' iso':''}${p.id===root?' root':''}" tabindex="0" role="button" aria-label="${esc(full(p)+(isIso?', non collegato':''))}">`
+    +`<div class="gh"><span class="yr">${esc(span(p)||'date ignote')}</span>${bd}</div>`
+    +`<div class="gt">${esc(full(p))}</div>`
+    +`<div class="gl">${nasc?'n. '+esc(nasc):'&#160;'}</div><div class="gl">${mort?'m. '+esc(mort):'&#160;'}</div>`
+    +`<div class="gf"><span>${esc(p.pro||'—')}</span>${cnt?`<span class="ct">${cnt}</span>`:''}</div></div>`;
+}
+function drawGraph(keep){
+  const ids=Object.keys(P),view=$('gView');
+  if(gSel&&!P[gSel])gSel=null;
+  if(!ids.length){$('gSum').textContent='Nessuna persona.';view.innerHTML='';$('gIso').innerHTML='';gW=gH=1;gG=null;gSheet();return}
+  const G=gG=buildGraph(),pos=gPos={},frames=[];let x0=GPAD,maxRows=0;
   G.order.forEach(k=>{const c=G.comps[k],start=k===G.mainK&&root&&P[root]?root:c[0];
     const r=layoutComp(start,G,pos,x0);frames.push({k,x:x0,w:r.w,rows:r.rows,n:c.length});x0+=r.w+GCG;maxRows=Math.max(maxRows,r.rows)});
   const iso=new Set();G.comps.forEach((c,k)=>{if(k!==G.mainK)c.forEach(i=>iso.add(i))});
   let F='',L='',S='',N='';
-  frames.forEach(f=>{const h=GTOP+f.rows*(GH+GRY)-GRY+12;
-    if(f.k===G.mainK)F+=`<text class="gen" x="${f.x}" y="${GPAD+14}">Albero principale · ${f.n} ${f.n===1?'persona':'persone'}</text>`;
-    else F+=`<rect class="gfr" x="${f.x-10}" y="${GPAD}" width="${f.w+20}" height="${h}" rx="12"/><text class="gfl" x="${f.x}" y="${GPAD+20}">Non collegato · ${f.n} ${f.n===1?'persona':'persone'}</text>`});
-  ids.forEach(i=>{const ps=G.par[i];if(!ps.length)return;const c=pos[i],cx=c.x+GW/2,my=c.y-GRY/2;
-    const a=ps.map(x=>pos[x]);
-    const adjc=a.length===2&&a[0].y===a[1].y&&Math.abs(a[0].x-a[1].x)===GW+GSX;
-    const src=adjc?[{x:(a[0].x+a[1].x)/2+GW/2,y:a[0].y+GH/2}]:a.map(p=>({x:p.x+GW/2,y:p.y+GH}));
-    src.forEach(s=>L+=`<path class="lnk" d="M${s.x} ${s.y}V${my}H${cx}V${c.y}"/>`)});
+  const pl=n=>n+' '+(n===1?'persona':'persone');
+  frames.forEach(f=>{const h=GTOP+f.rows*(GH+GRY)-GRY+14;
+    if(f.k===G.mainK)F+=`<text class="gml" x="${f.x}" y="${GPAD+16}">Albero principale · ${pl(f.n)}</text>`;
+    else F+=`<rect class="gfr" x="${f.x-12}" y="${GPAD-4}" width="${f.w+24}" height="${h+4}" rx="14"/><text class="gfl" x="${f.x}" y="${GPAD+18}">Non collegato · ${pl(f.n)}</text>`});
+  ids.forEach(i=>{const ps=G.par[i];if(!ps.length)return;const c=pos[i],cx=c.x+GW/2,my=c.y-GRY/2,a=ps.map(x=>pos[x]);
+    const adjc=a.length===2&&a[0].y===a[1].y&&Math.abs(Math.abs(a[0].x-a[1].x)-(GW+GSX))<1;
+    const src=adjc?[{x:(a[0].x+a[1].x)/2+GW/2,y:a[0].y+GH/2,r:ps}]:a.map((p,j)=>({x:p.x+GW/2,y:p.y+GH,r:[ps[j]]}));
+    src.forEach(s=>L+=`<path class="lnk" data-r="${esc([...s.r,i].join(' '))}" d="M${s.x} ${s.y}V${my}H${cx}V${c.y}"/>`)});
   ids.forEach(i=>G.sp[i].forEach(j=>{if(i>j)return;let a=pos[i],b=pos[j];if(a.x>b.x)[a,b]=[b,a];
-    S+=a.y===b.y&&b.x-a.x===GW+GSX?`<path class="slnk" d="M${a.x+GW} ${a.y+GH/2}H${b.x}"/>`
-      :`<path class="slnk" d="M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-28} ${b.x+GW/2} ${b.y-28} ${b.x+GW/2} ${b.y}"/>`}));
-  ids.forEach(i=>{const p=P[i],{x,y}=pos[i],nm=full(p),is=iso.has(i);
-    N+=`<g class="node ${p.sesso||'U'}${is?' iso':''}${i===root?' sel':''}" tabindex="0" role="button" data-id="${esc(i)}" aria-label="${esc(nm+(is?', non collegato':''))}"><rect x="${x}" y="${y}" width="${GW}" height="${GH}" rx="9"/><text class="n" x="${x+10}" y="${y+20}">${esc(nm.length>20?nm.slice(0,19)+'…':nm)}</text><text class="d" x="${x+10}" y="${y+37}">${esc([span(p),p.nl].filter(Boolean).join(' · ').slice(0,24))}</text></g>`});
-  gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+12;
-  const svg=$('gSvg');svg.setAttribute('viewBox',`0 0 ${gW} ${gH}`);svg.innerHTML=F+L+S+N;
+    S+=`<path class="slnk" data-r="${esc(i+' '+j)}" d="`+(Math.abs(a.y-b.y)<1&&Math.abs(b.x-a.x-(GW+GSX))<1?`M${a.x+GW} ${a.y+GH/2}H${b.x}`
+      :`M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-34} ${b.x+GW/2} ${b.y-34} ${b.x+GW/2} ${b.y}`)+'"/>'}));
+  ids.forEach(i=>{const {x,y}=pos[i];N+=`<foreignObject class="gn" data-id="${esc(i)}" x="${x}" y="${y}" width="${GW}" height="${GH}">${gCard(P[i],G,iso.has(i))}</foreignObject>`});
+  gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+14;
+  view.innerHTML=F+L+S+N;
   const mainN=G.comps[G.mainK].length,groups=G.comps.length-1;
   $('gSum').innerHTML=iso.size
-    ?`<b>${iso.size} ${iso.size===1?'persona non collegata':'persone non collegate'}</b> all'albero principale${root&&P[root]?' di '+esc(full(P[root])):''} (${groups} ${groups===1?'gruppo separato':'gruppi separati'}) · ${mainN} collegate. Toccane una per aprirla e collegarla.`
+    ?`<b>${iso.size} ${iso.size===1?'persona non collegata':'persone non collegate'}</b> all'albero principale${root&&P[root]?' di '+esc(full(P[root])):''} (${groups} ${groups===1?'gruppo separato':'gruppi separati'}) · ${mainN} collegate.`
     :`Tutte le ${mainN} persone sono collegate all'albero principale.`;
-  $('gIso').innerHTML=[...iso].map(i=>P[i]).sort(byName).map(chip).join('');
+  $('gIso').innerHTML=[...iso].map(i=>P[i]).sort(byName).map(p=>`<button class="chip ${p.sesso||''}" data-gs="${esc(p.id)}">${esc(full(p))}${span(p)?' <small>('+esc(span(p))+')</small>':''}</button>`).join('');
+  if(!keep)gFit();
+  gMark();gSheet();
 }
-function gZoom(z){const b=$('gBox'),s=$('gSvg');const cx=(b.scrollLeft+b.clientWidth/2)/gz,cy=(b.scrollTop+b.clientHeight/2)/gz;
-  gz=Math.min(2,Math.max(.15,z));s.setAttribute('width',gW*gz);s.setAttribute('height',gH*gz);
-  b.scrollLeft=cx*gz-b.clientWidth/2;b.scrollTop=cy*gz-b.clientHeight/2}
-const gFitZ=()=>{const b=$('gBox');gZoom(Math.min(1,(b.clientWidth-4)/gW,(b.clientHeight-4)/gH))};
+function gMark(){
+  const s=gSel,rel=new Set();
+  if(s&&gG&&gG.par[s]){gG.par[s].forEach(x=>rel.add(x));gG.ch[s].forEach(x=>rel.add(x));gG.sp[s].forEach(x=>rel.add(x))}
+  $('gSvg').classList.toggle('focus',!!s);
+  $('gView').querySelectorAll('.gn').forEach(n=>{n.classList.toggle('sel',n.dataset.id===s);n.classList.toggle('rel',rel.has(n.dataset.id))});
+  $('gView').querySelectorAll('[data-r]').forEach(l=>l.classList.toggle('hl',!!s&&l.dataset.r.split(' ').includes(s)));
+}
+function gSheet(){
+  const p=P[gSel],sh=$('gSheet');if(!p){sh.hidden=true;return}
+  const ch=x=>`<button class="chip ${x.sesso||''}" data-gs="${esc(x.id)}">${esc(full(x))}${span(x)?' <small>('+esc(span(x))+')</small>':''}</button>`;
+  const grp=(t,arr)=>`<h3>${t}</h3><div class="chips">${arr.length?arr.map(ch).join(''):'<span class="hint">—</span>'}</div>`;
+  const f=[['Nascita',[p.nd,p.nl].filter(Boolean).join(', ')],['Morte',[p.md,p.ml].filter(Boolean).join(', ')],['Professione',p.pro],['Sesso',{M:'Maschio',F:'Femmina'}[p.sesso]]].filter(x=>x[1]);
+  const isIso=!!$('gView').querySelector(`.gn[data-id="${CSS.escape(gSel)}"] .iso`);
+  $('gsBody').innerHTML=`<h2>${esc(full(p))}</h2>`
+    +(isIso?`<p class="hint" style="color:var(--acc);font-weight:600;margin-top:6px">Non collegata all'albero principale: con «Modifica» indica un genitore, oppure aggiungi un figlio o un coniuge che ne faccia parte.</p>`:'')
+    +`<dl class="facts">${f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')||'<dt>—</dt><dd>Nessun dato</dd>'}</dl>`
+    +`<div class="row"><button class="pri" data-ga="open">Apri scheda</button><button data-ga="edit">Modifica</button><button data-ga="root"${root===p.id?' disabled':''}>${root===p.id?'È la radice':'Parti da qui'}</button><button data-ga="del">Elimina</button></div>`
+    +grp('Genitori',[P[p.padre],P[p.madre]].filter(Boolean))+grp('Coniugi',spouses(p.id).map(i=>P[i]))
+    +grp('Figli',kids(p.id).sort((a,b)=>(a.nd||'').localeCompare(b.nd||'')))+grp('Fratelli e sorelle',sibs(p.id))
+    +`<h3>Note e fonti</h3><div class="note">${esc(p.note||'—')}</div>`;
+  sh.hidden=false;
+}
+function gApply(){$('gView').setAttribute('transform',`translate(${gT.x} ${gT.y}) scale(${gT.k})`)}
+function gFit(){const b=$('gBox'),w=b.clientWidth,h=b.clientHeight,k=Math.min(1,(w-20)/gW,(h-20)/gH);gT={k,x:(w-gW*k)/2,y:(h-gH*k)/2};gApply()}
+function gZoomAt(f,cx,cy){const k=Math.min(2.5,Math.max(.05,gT.k*f)),r=k/gT.k;gT={k,x:cx-(cx-gT.x)*r,y:cy-(cy-gT.y)*r};gApply()}
+function gCenter(id){
+  const p=gPos[id];if(!p)return;const b=$('gBox'),w=b.clientWidth,h=b.clientHeight,k=Math.max(gT.k,.8),open=!$('gSheet').hidden,narrow=w<=620;
+  const cx=open&&!narrow?(w-Math.min(340,w-20)-10)/2:w/2,cy=open&&narrow?h*.19:h/2;
+  gT={k,x:cx-(p.x+GW/2)*k,y:cy-(p.y+GH/2)*k};gApply();
+}
+function gPick(id){gSel=id&&P[id]?id:null;gMark();gSheet()}
+function gGoTo(id){gPick(id);gCenter(id)}
 function gGo(id){if(!P[id])return;sel=id;$('dGraph').close();render();$('det').scrollIntoView({behavior:'smooth'})}
-$('bGraph').onclick=()=>{$('dGraph').showModal();drawGraph();gz=1;gFitZ()};
-$('gFit').onclick=gFitZ;
-$('gIn').onclick=()=>gZoom(gz*1.25);
-$('gOut').onclick=()=>gZoom(gz/1.25);
+{ // trascinamento, rotellina e zoom a due dita
+  const box=$('gBox'),pts=new Map();let st=null,moved=false;
+  const rel=e=>{const r=box.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  const snap=()=>{const a=[...pts.values()];if(a.length===1)st={mode:1,p:a[0],t:{...gT}};
+    else if(a.length>=2){const[m,n]=a;st={mode:2,d:Math.hypot(m.x-n.x,m.y-n.y)||1,c:{x:(m.x+n.x)/2,y:(m.y+n.y)/2},t:{...gT}}}else st=null};
+  box.addEventListener('pointerdown',e=>{if(e.button>0)return;pts.set(e.pointerId,rel(e));if(pts.size===1)moved=false;snap()});
+  addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!st)return;pts.set(e.pointerId,rel(e));const a=[...pts.values()];
+    if(st.mode===1&&a.length===1){const dx=a[0].x-st.p.x,dy=a[0].y-st.p.y;if(!moved&&Math.hypot(dx,dy)<6)return;
+      moved=true;box.classList.add('drag');gT={...st.t,x:st.t.x+dx,y:st.t.y+dy};gApply()}
+    else if(st.mode===2&&a.length>=2){moved=true;const[m,n]=a,d=Math.hypot(m.x-n.x,m.y-n.y),c={x:(m.x+n.x)/2,y:(m.y+n.y)/2};
+      const k=Math.min(2.5,Math.max(.05,st.t.k*d/st.d)),wx=(st.c.x-st.t.x)/st.t.k,wy=(st.c.y-st.t.y)/st.t.k;gT={k,x:c.x-wx*k,y:c.y-wy*k};gApply()}});
+  const up=e=>{if(!pts.delete(e.pointerId))return;box.classList.remove('drag');snap()};
+  addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  box.addEventListener('wheel',e=>{e.preventDefault();const p=rel(e);gZoomAt(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),p.x,p.y)},{passive:false});
+  box.addEventListener('click',e=>{if(moved){moved=false;return}const n=e.target.closest('.gn');gPick(n?n.dataset.id:null)});
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.gn');if(n){e.preventDefault();gPick(n.dataset.id)}}});
+}
+$('bGraph').onclick=()=>{$('gQ').value='';$('gRes').innerHTML='';gSel=null;$('dGraph').showModal();drawGraph(false)};
+$('gFit').onclick=gFit;
+$('gIn').onclick=()=>{const b=$('gBox');gZoomAt(1.3,b.clientWidth/2,b.clientHeight/2)};
+$('gOut').onclick=()=>{const b=$('gBox');gZoomAt(1/1.3,b.clientWidth/2,b.clientHeight/2)};
 $('gClose').onclick=()=>$('dGraph').close();
-$('gSvg').addEventListener('click',e=>{const n=e.target.closest('.node');if(n)gGo(n.dataset.id)});
-$('gSvg').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.node');if(n){e.preventDefault();gGo(n.dataset.id)}}});
-$('gIso').onclick=e=>{const b=e.target.closest('[data-go]');if(b)gGo(b.dataset.go)};
+$('gsClose').onclick=()=>gPick(null);
+$('gIso').onclick=e=>{const b=e.target.closest('[data-gs]');if(b)gGoTo(b.dataset.gs)};
+$('gSheet').onclick=e=>{
+  const c=e.target.closest('[data-gs]');if(c){gGoTo(c.dataset.gs);return}
+  const a=e.target.closest('[data-ga]');if(!a||!P[gSel])return;const id=gSel;
+  if(a.dataset.ga==='open')gGo(id);
+  else if(a.dataset.ga==='edit')openEdit(id);
+  else if(a.dataset.ga==='root'){root=id;lsSet(LSR,root);render()}
+  else if(a.dataset.ga==='del')askDelete(id);
+};
+$('gQ').oninput=()=>{const q=$('gQ').value.toLowerCase().trim();if(!q){$('gRes').innerHTML='';return}
+  const it=Object.values(P).filter(p=>[p.nome,p.cognome,p.nl,p.ml].join(' ').toLowerCase().includes(q)).sort(byName).slice(0,8);
+  $('gRes').innerHTML=it.map(p=>`<li><button data-gs="${esc(p.id)}">${esc(full(p))}<small>${esc([span(p),p.nl].filter(Boolean).join(' · ')||'—')}</small></button></li>`).join('')||'<li class="hint" style="padding:8px">Nessun risultato</li>'};
+$('gQ').onkeydown=e=>{if(e.key==='Enter'){const b=$('gRes').querySelector('[data-gs]');if(b){e.preventDefault();b.click()}}};
+$('gRes').onclick=e=>{const b=e.target.closest('[data-gs]');if(b){$('gQ').value='';$('gRes').innerHTML='';gGoTo(b.dataset.gs)}};
 
 /* ---------- GEDCOM ---------- */
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
@@ -614,10 +752,27 @@ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==
 let instEv=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('bInst').hidden=false});
 addEventListener('appinstalled',()=>{instEv=null;$('bInst').hidden=true});
-if(isIOS&&!standalone())$('bInst').hidden=false;
+// visibile sempre (fuori dall'app installata): se il browser non offre il suo prompt, spiega come fare
+if(!standalone())$('bInst').hidden=false;
+function installHelp(){
+  const ua=navigator.userAgent;
+  if(isIOS)return /CriOS|FxiOS|EdgiOS/.test(ua)
+    ?'Tocca il pulsante Condividi (nella barra degli indirizzi o nel menu), poi «Aggiungi alla schermata Home». Se non c\'è, apri il sito con Safari.'
+    :'In Safari tocca il pulsante Condividi (il quadrato con la freccia verso l\'alto), poi «Aggiungi alla schermata Home».';
+  if(/Android/i.test(ua)){
+    if(/SamsungBrowser/.test(ua))return 'Apri il menu ≡ in basso, poi «Aggiungi pagina a» → «Schermata Home».';
+    if(/Firefox/.test(ua))return 'Apri il menu ⋮, poi «Installa» o «Aggiungi a schermata Home».';
+    return 'Apri il menu ⋮ del browser, poi «Installa app» o «Aggiungi a schermata Home». Se la voce non c\'è, ricarica la pagina e riprova dopo qualche secondo.';
+  }
+  if(/Firefox/.test(ua))return 'Firefox per computer non installa le app web: apri il sito con Chrome o Edge, oppure installalo dallo smartphone.';
+  if(/Edg\//.test(ua))return 'Clicca l\'icona «App disponibile» a destra nella barra degli indirizzi, oppure Menu … → App → «Installa questo sito come app».';
+  if(/Chrome\//.test(ua))return 'Clicca l\'icona di installazione a destra nella barra degli indirizzi (schermo con freccia), oppure Menu ⋮ → «Trasmetti, salva e condividi» → «Installa pagina come app».';
+  if(/Safari\//.test(ua))return 'In Safari per Mac: menu File → «Aggiungi al Dock».';
+  return 'Apri il menu del browser e cerca «Installa app» o «Aggiungi a schermata Home».';
+}
 $('bInst').onclick=async()=>{
   if(instEv){instEv.prompt();const r=await instEv.userChoice.catch(()=>null);if(r?.outcome==='accepted')$('bInst').hidden=true;instEv=null;return}
-  $('iTxt').textContent=isIOS?'In Safari tocca il pulsante Condividi (il quadrato con la freccia verso l\'alto), poi «Aggiungi alla schermata Home».':'Apri il menu del browser e scegli «Installa app» o «Aggiungi a schermata Home».';
+  $('iTxt').textContent=installHelp();
   $('dInst').showModal();
 };
 $('iClose').onclick=()=>$('dInst').close();
