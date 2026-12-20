@@ -2,9 +2,17 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Albero genealogico</title>
 <meta name="theme-color" content="#1d3a2a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Albero">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -24,7 +32,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <body>
 
 <style>
-header{background:var(--green);color:#eef5ef;padding:18px 0 14px}
+header{background:var(--green);color:#eef5ef;padding:calc(18px + env(safe-area-inset-top)) 0 14px}
 header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
 header h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:4px 0 0;color:#b9d3c1;font-size:15px}
@@ -45,6 +53,7 @@ header p{margin:4px 0 0;color:#b9d3c1;font-size:15px}
       <button id="bList">Elenco</button>
       <button id="bGraph">Grafo</button>
       <button id="bIO">Esporta / importa</button>
+      <button id="bInst" hidden>Installa app</button>
       <button id="bOut">Esci</button>
     </div>
   </div>
@@ -232,6 +241,14 @@ textarea{min-height:90px}
       <span class="leg"><span><i></i>genitore – figlio</span><span><i class="s"></i>coniugi</span><span><i class="x"></i>non collegato all'albero principale</span></span>
       <button id="gClose">Chiudi</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="dInst">
+  <div class="dlg">
+    <h2>Installa l'app</h2>
+    <p id="iTxt"></p>
+    <div class="end"><span></span><button id="iClose">Ho capito</button></div>
   </div>
 </dialog>
 
@@ -589,6 +606,21 @@ $('iFile').onchange=async e=>{
   if(!root&&list[0]){root=list[0].id;lsSet(LSR,root)}
   $('ioMsg').textContent='Importate '+list.length+' persone.';e.target.value='';render();
 };
+
+/* ---------- PWA: installazione ---------- */
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let instEv=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('bInst').hidden=false});
+addEventListener('appinstalled',()=>{instEv=null;$('bInst').hidden=true});
+if(isIOS&&!standalone())$('bInst').hidden=false;
+$('bInst').onclick=async()=>{
+  if(instEv){instEv.prompt();const r=await instEv.userChoice.catch(()=>null);if(r?.outcome==='accepted')$('bInst').hidden=true;instEv=null;return}
+  $('iTxt').textContent=isIOS?'In Safari tocca il pulsante Condividi (il quadrato con la freccia verso l\'alto), poi «Aggiungi alla schermata Home».':'Apri il menu del browser e scegli «Installa app» o «Aggiungi a schermata Home».';
+  $('dInst').showModal();
+};
+$('iClose').onclick=()=>$('dInst').close();
 
 /* ---------- boot ---------- */
 root=lsGet(LSR);render();
