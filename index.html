@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Albero genealogico</title>
+<meta name="theme-color" content="#1d3a2a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f2,#0f1a14);--card:light-dark(#fff,#18271e);--ink:light-dark(#14201a,#e6efe8);--mut:light-dark(#5d6b62,#9fb0a5);--line:light-dark(#cfd9d1,#2c4035);--green:#1d3a2a;--leaf:light-dark(#2f6b47,#6fbf8c);--acc:#e8603c;--m:light-dark(#dfeaf6,#1c2c3c);--f:light-dark(#f8e3dc,#3a2620)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.node:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--green);color:#eef5ef;padding:18px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:4px 0 0;color:#b9d3c1;font-size:15px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools button{background:transparent;color:#eef5ef;border-color:#4d7a5f}
+.tools button.pri{background:var(--acc);border-color:var(--acc)}
+#status{font-size:13px;color:#b9d3c1;margin-top:6px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Albero genealogico</h1>
+      <p id="sub">Risali una generazione alla volta, dall'atto di matrimonio ai genitori degli sposi.</p>
+      <div id="status">Caricamento…</div>
+    </div>
+    <div class="tools">
+      <button id="bNew" class="pri">+ Persona</button>
+      <button id="bList">Elenco</button>
+      <button id="bIO">Esporta / importa</button>
+      <button id="bOut">Esci</button>
+    </div>
+  </div>
+</header>
+
+<style>
+#login{position:fixed;inset:0;z-index:20;background:var(--green);display:none;place-items:center;padding:16px}
+#login form{background:var(--card);border-radius:16px;padding:24px;width:min(400px,100%);display:grid;gap:12px}
+#login h2{font-size:34px}#login p{margin:0;color:var(--mut)}
+#lErr{color:var(--acc)!important;font-weight:600;min-height:1.5em}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}.chk input{width:22px;min-height:22px}
+.treebox{background:var(--green);padding:0 0 18px}
+#tree{overflow:auto;background:var(--card);border-radius:14px;min-height:46vh;max-height:68vh;border:1px solid var(--line);-webkit-overflow-scrolling:touch}
+#tree svg{display:block}
+.node{cursor:pointer}
+.node rect{stroke:var(--line);stroke-width:1}
+.node.M rect{fill:var(--m)}.node.F rect{fill:var(--f)}.node.U rect{fill:var(--bg)}
+.node.sel rect{stroke:var(--acc);stroke-width:3}
+.node .n{font:700 14px Figtree,sans-serif;fill:var(--ink)}
+.node .d{font:13px Figtree,sans-serif;fill:var(--mut)}
+.node.add rect{fill:transparent;stroke-dasharray:5 4;stroke:var(--leaf)}
+.node.add text{fill:var(--leaf);font:600 14px Figtree,sans-serif}
+.gen{font:600 13px Figtree,sans-serif;fill:var(--mut)}
+.lnk{fill:none;stroke:var(--leaf);stroke-width:1.6}
+#empty{display:none;padding:28px 20px;max-width:560px}
+#empty h2{font-size:32px;margin-bottom:8px}
+</style>
+<div id="login">
+  <form id="fLogin">
+    <h2>Albero genealogico</h2>
+    <p>Area riservata. Inserisci la password.</p>
+    <label>Password<input type="password" id="lPw" autocomplete="current-password"></label>
+    <label class="chk"><input type="checkbox" id="lRem" checked> Ricordami su questo dispositivo</label>
+    <button class="pri" id="lGo" type="submit">Entra</button>
+    <p id="lErr" role="alert"></p>
+  </form>
+</div>
+<section class="treebox">
+  <div class="wrap">
+    <div id="tree">
+      <div id="empty">
+        <h2>Inizia da te</h2>
+        <p>Inserisci la prima persona, poi aggiungi padre e madre toccando i riquadri tratteggiati. Ogni generazione si apre a destra.</p>
+        <button class="pri" id="bStart">Crea la prima scheda</button>
+      </div>
+      <svg id="svg" role="img" aria-label="Albero degli antenati"></svg>
+    </div>
+  </div>
+</section>
+
+<style>
+#det{padding:22px 0 40px}
+#det .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+@media(max-width:760px){#det .wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+#pName{font-size:clamp(28px,5vw,40px)}
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:14px 0}
+.facts dt{color:var(--mut)}.facts dd{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.chip{min-height:40px;padding:0 12px;border-radius:20px;font-size:15px}
+.chip.M{background:var(--m)}.chip.F{background:var(--f)}
+h3{margin:0;font-size:15px;color:var(--mut);font-weight:600}
+.note{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:4px}
+</style>
+<section id="det">
+  <div class="wrap">
+    <div class="card" id="cardMain">
+      <h2 id="pName">—</h2>
+      <dl class="facts" id="pFacts"></dl>
+      <div class="row">
+        <button class="pri" id="bEdit">Modifica</button>
+        <button id="bRoot">Parti da qui</button>
+        <button id="bChild">+ Figlio</button>
+        <button id="bSpouse">+ Coniuge</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Genitori</h3><div class="chips" id="cPar"></div>
+      <h3>Coniugi</h3><div class="chips" id="cSp"></div>
+      <h3>Figli</h3><div class="chips" id="cCh"></div>
+      <h3>Fratelli e sorelle</h3><div class="chips" id="cSib"></div>
+      <h3>Note e fonti</h3><div class="note" id="pNote">—</div>
+    </div>
+  </div>
+</section>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog form,.dlg{padding:20px;display:grid;gap:12px}
+dialog h2{font-size:28px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:90px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.end{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.end span{display:flex;gap:8px;flex-wrap:wrap}
+#list{max-height:55vh;overflow:auto;display:grid;gap:4px}
+#list button{text-align:left;display:block;width:100%;height:auto;padding:8px 12px}
+#list small{color:var(--mut);display:block}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--green);color:#fff;padding:8px 8px 8px 16px;border-radius:12px;display:none;gap:10px;align-items:center;z-index:9}
+#toast button{background:transparent;color:#ffd0c2;border-color:#4d7a5f}
+.hint{font-size:13px;color:var(--mut);margin:0}
+</style>
+<dialog id="dEdit">
+  <form id="fEdit">
+    <h2 id="eTitle">Persona</h2>
+    <div class="g2">
+      <label>Nome<input id="eNome" autocomplete="off"></label>
+      <label>Cognome<input id="eCognome" autocomplete="off"></label>
+    </div>
+    <label>Sesso<select id="eSesso"><option value="">Non indicato</option><option value="M">Maschio</option><option value="F">Femmina</option></select></label>
+    <div class="g2">
+      <label>Nascita (data)<input id="eNd" placeholder="12/03/1921 o ca. 1850"></label>
+      <label>Luogo<input id="eNl" placeholder="Viareggio"></label>
+      <label>Morte (data)<input id="eMd"></label>
+      <label>Luogo<input id="eMl"></label>
+    </div>
+    <div class="g2">
+      <label>Padre<select id="ePadre"></select></label>
+      <label>Madre<select id="eMadre"></select></label>
+    </div>
+    <label>Professione<input id="ePro"></label>
+    <label>Note e fonti<textarea id="eNote" placeholder="Es. Atto di nascita n. 123, Comune di Viareggio 1921 (Antenati, ASLu)"></textarea></label>
+    <div class="end">
+      <button type="button" id="eDel">Elimina</button>
+      <span><button type="button" id="eCancel">Annulla</button><button class="pri" type="submit">Salva</button></span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dList">
+  <div class="dlg">
+    <h2>Elenco persone</h2>
+    <input id="q" placeholder="Cerca nome, cognome o luogo" autocomplete="off">
+    <div id="list"></div>
+    <div class="end"><span></span><button id="lClose">Chiudi</button></div>
+  </div>
+</dialog>
+
+<dialog id="dIO">
+  <div class="dlg">
+    <h2>Esporta / importa</h2>
+    <p class="hint">GEDCOM è il formato standard: lo aprono FamilySearch, Gramps, MyHeritage e Ancestry.</p>
+    <div class="row">
+      <button class="pri" id="xGed">Scarica GEDCOM</button>
+      <button id="xJson">Scarica JSON</button>
+      <button id="xCopy">Copia GEDCOM</button>
+    </div>
+    <label>Importa file (.ged o .json)<input type="file" id="iFile" accept=".ged,.json,text/plain,application/json"></label>
+    <p class="hint" id="ioMsg"></p>
+    <div class="end"><span></span><button id="ioClose">Chiudi</button></div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"><span id="tTxt"></span><button id="tUndo">Annulla</button></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='albero-genealogico-v1',LSR='albero-genealogico-root';
+let P={},root=null,sel=null,col=null,dbReady=false,editing=null,undo=null;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const newId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const full=p=>p?[p.nome,p.cognome].filter(Boolean).join(' ')||'Senza nome':'';
+const yr=s=>{const m=String(s||'').match(/\d{4}/);return m?m[0]:''};
+const span=p=>{const a=yr(p.nd),b=yr(p.md);return a||b?(a||'?')+(b?' – '+b:''):''};
+const kids=id=>Object.values(P).filter(p=>p.padre===id||p.madre===id);
+const spouses=id=>{const s=new Set();const me=P[id];if(me?.coniugi)me.coniugi.forEach(x=>P[x]&&s.add(x));Object.values(P).forEach(p=>{if(p.coniugi?.includes(id))s.add(p.id)});kids(id).forEach(k=>{const o=k.padre===id?k.madre:k.padre;if(o&&P[o])s.add(o)});s.delete(id);return[...s]};
+const sibs=id=>{const me=P[id];if(!me||(!me.padre&&!me.madre))return[];return Object.values(P).filter(p=>p.id!==id&&((me.padre&&p.padre===me.padre)||(me.madre&&p.madre===me.madre)))};
+const byName=(a,b)=>(a.cognome||'').localeCompare(b.cognome||'')||(a.nome||'').localeCompare(b.nome||'');
+
+/* ---------- storage ---------- */
+const API='/api/albero',LSP='albero-genealogico-pw';
+let pw=null,rev=0,saveT=null,saving=false;
+const chg=new Set(),dels=new Set();
+const ssGet=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+const ssSet=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}};
+function saveLocal(){lsSet(LS,JSON.stringify(P))} // copia di riserva nel browser
+function status(t){$('status').textContent=t}
+async function api(method,body){
+  const r=await fetch(API,{method,headers:{'x-password':pw||'','content-type':'application/json'},body:body?JSON.stringify(body):undefined,keepalive:method==='PUT'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.code=r.status;e.data=j;throw e}
+  return j;
+}
+function schedule(){saveLocal();status('Modifiche da salvare…');clearTimeout(saveT);saveT=setTimeout(flush,600)}
+async function flush(){
+  if(saving){clearTimeout(saveT);saveT=setTimeout(flush,400);return}
+  if(!chg.size&&!dels.size)return;
+  saving=true;const sc=[...chg],sd=[...dels];
+  try{
+    const j=await api('PUT',{rev,persone:P});
+    rev=j.rev;sc.forEach(i=>chg.delete(i));sd.forEach(i=>dels.delete(i));
+    status('Salvato sul sito · '+Object.keys(P).length+' persone');
+  }catch(e){
+    if(e.code===409){ // un altro dispositivo ha salvato: unisco le mie modifiche alla versione del server
+      const srv=e.data.persone||{};sc.forEach(i=>{if(P[i])srv[i]=P[i]});sd.forEach(i=>delete srv[i]);
+      P=srv;rev=e.data.rev||0;render();saveT=setTimeout(flush,100);
+    }else if(e.code===401){logout('Password non più valida, rientra.')}
+    else{status('Salvataggio non riuscito, riprovo tra poco ('+e.message+')');saveT=setTimeout(flush,5000)}
+  }finally{saving=false}
+}
+async function put(p){P[p.id]=p;chg.add(p.id);dels.delete(p.id);render();schedule()}
+async function remove(id){delete P[id];dels.add(id);chg.delete(id);schedule()}
+addEventListener('pagehide',()=>{if(chg.size||dels.size)flush()});
+
+async function login(p,remember){
+  pw=p;$('lErr').textContent='';$('lGo').disabled=true;
+  try{
+    const j=await api('GET');
+    P=j.persone||{};rev=j.rev||0;
+    if(remember)lsSet(LSP,p);else ssSet(LSP,p);
+    $('login').style.display='none';
+    status('Dati sul sito · '+Object.keys(P).length+' persone');
+    render();
+  }catch(e){
+    pw=null;$('login').style.display='grid';
+    $('lErr').textContent=e.code===401?'Password errata.':'Server non raggiungibile: '+e.message;
+  }finally{$('lGo').disabled=false}
+}
+function logout(msg){pw=null;try{localStorage.removeItem(LSP)}catch(e){}ssSet(LSP,null);P={};render();$('lErr').textContent=msg||'';$('lPw').value='';$('login').style.display='grid';status('')}
+$('fLogin').addEventListener('submit',e=>{e.preventDefault();const v=$('lPw').value;if(v)login(v,$('lRem').checked)});
+$('bOut').onclick=()=>logout();
+
+/* ---------- pedigree ---------- */
+const W=210,H=58,GX=46,GY=12,MAXG=6;
+function render(){
+  const ids=Object.keys(P);
+  if(root&&!P[root])root=null;
+  if(!root&&ids.length)root=ids.sort((a,b)=>(yr(P[a].nd)||'0').localeCompare(yr(P[b].nd)||'0'))[ids.length-1];
+  if(sel&&!P[sel])sel=null;
+  if(!sel)sel=root;
+  $('empty').style.display=ids.length?'none':'block';
+  $('svg').style.display=ids.length?'block':'none';
+  if(ids.length)drawTree();
+  drawDetail();
+}
+function drawTree(){
+  // build generations: slots[g][i] = id | null(add) | undefined(none)
+  const gens=[[root]];
+  for(let g=1;g<MAXG;g++){
+    const prev=gens[g-1],cur=[];let any=false;
+    for(let i=0;i<prev.length;i++){const s=prev[i];const id=typeof s==='string'?s:s?.id;const p=id&&P[id];if(p){cur[2*i]={id:p.padre&&P[p.padre]?p.padre:null,child:id,role:'padre'};cur[2*i+1]={id:p.madre&&P[p.madre]?p.madre:null,child:id,role:'madre'};any=true}else{cur[2*i]=cur[2*i+1]=undefined}}
+    if(!any)break;
+    gens.push(cur);
+  }
+  const G=gens.length,rows=2**(G-1),totalH=Math.max(rows*(H+GY),H+GY)+30;
+  let out='',lines='';
+  const pos=(g,i)=>({x:16+g*(W+GX),y:30+(i+.5)*(totalH-30)/2**g-H/2});
+  const labels=['Tu / radice','Genitori','Nonni','Bisnonni','Trisavoli','Quadrisavoli'];
+  for(let g=0;g<G;g++){
+    out+=`<text class="gen" x="${16+g*(W+GX)}" y="18">${labels[g]}</text>`;
+    const arr=gens[g];
+    for(let i=0;i<2**g;i++){
+      const s=g===0?{id:root}:arr[i];if(s===undefined)continue;
+      const {x,y}=pos(g,i);
+      if(g>0){const c=pos(g-1,i>>1);const x1=c.x+W,y1=c.y+H/2,x2=x,y2=y+H/2,mx=x1+GX/2;lines+=`<path class="lnk" d="M${x1} ${y1}H${mx}V${y2}H${x2}"/>`}
+      if(s.id&&P[s.id]){const p=P[s.id];const nm=full(p);
+        out+=`<g class="node ${p.sesso||'U'}${s.id===sel?' sel':''}" tabindex="0" role="button" data-id="${esc(s.id)}" aria-label="${esc(nm)}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="10"/><text class="n" x="${x+12}" y="${y+24}">${esc(nm.length>24?nm.slice(0,23)+'…':nm)}</text><text class="d" x="${x+12}" y="${y+44}">${esc([span(p),p.nl].filter(Boolean).join(' · ').slice(0,30))}</text></g>`;
+      }else{
+        out+=`<g class="node add" tabindex="0" role="button" data-add="${esc(s.role)}" data-child="${esc(s.child)}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="10"/><text x="${x+W/2}" y="${y+H/2+5}" text-anchor="middle">+ Aggiungi ${s.role}</text></g>`;
+      }
+    }
+  }
+  const svg=$('svg');
+  svg.setAttribute('width',16*2+G*W+(G-1)*GX);svg.setAttribute('height',totalH+10);
+  svg.innerHTML=lines+out;
+}
+$('svg').addEventListener('click',e=>nodeAct(e.target.closest('.node')));
+$('svg').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();nodeAct(e.target.closest('.node'))}});
+function nodeAct(n){
+  if(!n)return;
+  if(n.dataset.id){if(sel===n.dataset.id&&n.dataset.id!==root){root=n.dataset.id;lsSet(LSR,root)}sel=n.dataset.id;render();if(innerWidth<760)$('det').scrollIntoView({behavior:'smooth'});return}
+  const c=P[n.dataset.child];if(!c)return;
+  openEdit(null,{sesso:n.dataset.add==='padre'?'M':'F',cognome:n.dataset.add==='padre'?c.cognome||'':'',_linkChild:c.id,_role:n.dataset.add});
+}
+
+/* ---------- detail ---------- */
+function chip(p){return `<button class="chip ${p.sesso||''}" data-go="${esc(p.id)}">${esc(full(p))}${span(p)?' <small>('+esc(span(p))+')</small>':''}</button>`}
+function drawDetail(){
+  const p=P[sel];
+  ['bEdit','bRoot','bChild','bSpouse'].forEach(b=>$(b).disabled=!p);
+  if(!p){$('pName').textContent='Nessuna persona';$('pFacts').innerHTML='';['cPar','cSp','cCh','cSib'].forEach(c=>$(c).innerHTML='');$('pNote').textContent='—';return}
+  $('pName').textContent=full(p);
+  const f=[['Nascita',[p.nd,p.nl].filter(Boolean).join(', ')],['Morte',[p.md,p.ml].filter(Boolean).join(', ')],['Professione',p.pro],['Sesso',{M:'Maschio',F:'Femmina'}[p.sesso]]].filter(x=>x[1]);
+  $('pFacts').innerHTML=f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')||'<dt>—</dt><dd>Nessun dato</dd>';
+  const par=[P[p.padre],P[p.madre]].filter(Boolean);
+  $('cPar').innerHTML=par.map(chip).join('')||'<span class="hint">Non indicati</span>';
+  $('cSp').innerHTML=spouses(p.id).map(i=>chip(P[i])).join('')||'<span class="hint">—</span>';
+  $('cCh').innerHTML=kids(p.id).sort((a,b)=>(a.nd||'').localeCompare(b.nd||'')).map(chip).join('')||'<span class="hint">—</span>';
+  $('cSib').innerHTML=sibs(p.id).map(chip).join('')||'<span class="hint">—</span>';
+  $('pNote').textContent=p.note||'—';
+  $('bRoot').textContent=root===p.id?'È la radice':'Parti da qui';
+}
+$('det').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){sel=b.dataset.go;render()}});
+$('bRoot').onclick=()=>{root=sel;lsSet(LSR,root);render();$('tree').scrollTo(0,0)};
+$('bEdit').onclick=()=>openEdit(sel);
+$('bChild').onclick=()=>{const p=P[sel];const sp=spouses(sel)[0];openEdit(null,{cognome:p.sesso==='F'?(sp&&P[sp]?.cognome)||'':p.cognome||'',padre:p.sesso==='F'?sp||'':p.id,madre:p.sesso==='F'?p.id:sp||''})};
+$('bSpouse').onclick=()=>{const p=P[sel];openEdit(null,{sesso:p.sesso==='M'?'F':p.sesso==='F'?'M':'',_spouseOf:p.id})};
+
+/* ---------- edit ---------- */
+function fillSel(el,sex,val,self){
+  const opts=Object.values(P).filter(p=>p.id!==self&&(!sex||!p.sesso||p.sesso===sex)).sort(byName);
+  el.innerHTML='<option value="">—</option>'+opts.map(p=>`<option value="${esc(p.id)}">${esc(full(p))}${span(p)?' ('+esc(span(p))+')':''}</option>`).join('');
+  el.value=val||'';
+}
+function openEdit(id,pre={}){
+  const p=id?P[id]:{...pre};editing={id,pre};
+  $('eTitle').textContent=id?'Modifica':pre._role?'Aggiungi '+pre._role:pre._spouseOf?'Aggiungi coniuge':'Nuova persona';
+  $('eNome').value=p.nome||'';$('eCognome').value=p.cognome||'';$('eSesso').value=p.sesso||'';
+  $('eNd').value=p.nd||'';$('eNl').value=p.nl||'';$('eMd').value=p.md||'';$('eMl').value=p.ml||'';
+  $('ePro').value=p.pro||'';$('eNote').value=p.note||'';
+  fillSel($('ePadre'),'M',p.padre,id);fillSel($('eMadre'),'F',p.madre,id);
+  $('eDel').style.visibility=id?'visible':'hidden';
+  $('dEdit').showModal();setTimeout(()=>$('eNome').focus(),50);
+}
+$('eCancel').onclick=()=>$('dEdit').close();
+$('fEdit').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const {id,pre}=editing;const old=id?P[id]:{};
+  const p={...old,id:id||newId(),nome:$('eNome').value.trim(),cognome:$('eCognome').value.trim(),sesso:$('eSesso').value,nd:$('eNd').value.trim(),nl:$('eNl').value.trim(),md:$('eMd').value.trim(),ml:$('eMl').value.trim(),pro:$('ePro').value.trim(),note:$('eNote').value,padre:$('ePadre').value,madre:$('eMadre').value,agg:new Date().toISOString()};
+  if(!p.nome&&!p.cognome){$('eNome').focus();return}
+  $('dEdit').close();
+  await put(p);
+  if(pre._linkChild&&P[pre._linkChild]){await put({...P[pre._linkChild],[pre._role]:p.id})}
+  if(pre._spouseOf&&P[pre._spouseOf]){const o=P[pre._spouseOf];await put({...o,coniugi:[...new Set([...(o.coniugi||[]),p.id])]})}
+  if(!root){root=p.id;lsSet(LSR,root)}
+  sel=p.id;render();
+});
+$('eDel').onclick=async()=>{
+  const id=editing.id;const p=P[id];if(!p)return;
+  const touched=Object.values(P).filter(x=>x.padre===id||x.madre===id||x.coniugi?.includes(id)).map(x=>({...x}));
+  $('dEdit').close();
+  for(const x of touched){const c={...x};if(c.padre===id)c.padre='';if(c.madre===id)c.madre='';if(c.coniugi)c.coniugi=c.coniugi.filter(k=>k!==id);await put(c)}
+  await remove(id);if(sel===id)sel=null;if(root===id)root=null;render();
+  undo={p,touched};toast('Eliminata: '+full(p));
+};
+function toast(t){$('tTxt').textContent=t;$('toast').style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>{$('toast').style.display='none';undo=null},7000)}
+$('tUndo').onclick=async()=>{if(!undo)return;const u=undo;undo=null;$('toast').style.display='none';await put(u.p);for(const x of u.touched)await put(x);sel=u.p.id;render()};
+
+$('bNew').onclick=()=>openEdit(null,{});
+$('bStart').onclick=()=>openEdit(null,{nome:'Gabriele',cognome:'Dini',sesso:'M',nl:'Viareggio'});
+
+/* ---------- list ---------- */
+function drawList(){
+  const q=$('q').value.toLowerCase().trim();
+  const items=Object.values(P).filter(p=>!q||[p.nome,p.cognome,p.nl,p.ml,p.note].join(' ').toLowerCase().includes(q)).sort(byName);
+  $('list').innerHTML=items.map(p=>`<button data-go="${esc(p.id)}">${esc(full(p))}<small>${esc([span(p),p.nl].filter(Boolean).join(' · ')||'—')}</small></button>`).join('')||'<p class="hint">Nessuna persona.</p>';
+}
+$('bList').onclick=()=>{$('q').value='';drawList();$('dList').showModal()};
+$('q').oninput=drawList;
+$('list').onclick=e=>{const b=e.target.closest('[data-go]');if(b){sel=b.dataset.go;$('dList').close();render()}};
+$('lClose').onclick=()=>$('dList').close();
+
+/* ---------- GEDCOM ---------- */
+const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+function gDate(s){s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return `${+m[1]} ${MON[m[2]-1]||''} ${m[3]}`.replace('  ',' ');
+  m=s.match(/^(ca\.?|circa|~)\s*(\d{4})$/i);if(m)return 'ABT '+m[2];return s}
+function pDate(s){s=String(s||'').trim();let m=s.match(/^(\d{1,2}) ([A-Z]{3}) (\d{4})$/);if(m&&MON.includes(m[2]))return `${String(m[1]).padStart(2,'0')}/${String(MON.indexOf(m[2])+1).padStart(2,'0')}/${m[3]}`;m=s.match(/^ABT (\d{4})$/);if(m)return 'ca. '+m[1];return s}
+function toGed(){
+  const ids=Object.keys(P),n={};ids.forEach((id,i)=>n[id]='@I'+(i+1)+'@');
+  const fams={},fk=(a,b)=>(a||'-')+'|'+(b||'-');
+  Object.values(P).forEach(p=>{if(p.padre||p.madre){const k=fk(p.padre,p.madre);(fams[k]=fams[k]||{h:p.padre,w:p.madre,c:[]}).c.push(p.id)}});
+  Object.values(P).forEach(p=>(p.coniugi||[]).forEach(o=>{if(!P[o])return;const h=p.sesso==='F'?o:p.id,w=p.sesso==='F'?p.id:o;const k=fk(h,w);fams[k]=fams[k]||{h,w,c:[]}}));
+  const F=Object.values(fams);F.forEach((f,i)=>f.ref='@F'+(i+1)+'@');
+  const L=['0 HEAD','1 SOUR AlberoGenealogico','1 GEDC','2 VERS 5.5.1','2 FORM LINEAGE-LINKED','1 CHAR UTF-8'];
+  Object.values(P).forEach(p=>{
+    L.push(`0 ${n[p.id]} INDI`,`1 NAME ${p.nome||''} /${p.cognome||''}/`);
+    if(p.nome)L.push('2 GIVN '+p.nome);if(p.cognome)L.push('2 SURN '+p.cognome);
+    if(p.sesso)L.push('1 SEX '+p.sesso);
+    if(p.nd||p.nl){L.push('1 BIRT');if(p.nd)L.push('2 DATE '+gDate(p.nd));if(p.nl)L.push('2 PLAC '+p.nl)}
+    if(p.md||p.ml){L.push('1 DEAT');if(p.md)L.push('2 DATE '+gDate(p.md));if(p.ml)L.push('2 PLAC '+p.ml)}
+    if(p.pro)L.push('1 OCCU '+p.pro);
+    if(p.note){const ls=p.note.split('\n');L.push('1 NOTE '+ls[0]);ls.slice(1).forEach(x=>L.push('2 CONT '+x))}
+    F.forEach(f=>{if(f.c.includes(p.id))L.push('1 FAMC '+f.ref);if(f.h===p.id||f.w===p.id)L.push('1 FAMS '+f.ref)});
+  });
+  F.forEach(f=>{L.push(`0 ${f.ref} FAM`);if(f.h&&n[f.h])L.push('1 HUSB '+n[f.h]);if(f.w&&n[f.w])L.push('1 WIFE '+n[f.w]);f.c.forEach(c=>L.push('1 CHIL '+n[c]))});
+  L.push('0 TRLR');return L.join('\n');
+}
+function fromGed(txt){
+  const ind={},fam={};let cur=null,ev=null,last=null;
+  txt.split(/\r?\n/).forEach(line=>{
+    const m=line.match(/^\s*(\d+)\s+(@[^@]+@\s+)?(\w+)\s?(.*)$/);if(!m)return;
+    const lv=+m[1],ref=m[2]?.trim(),tag=m[3],val=m[4]||'';
+    if(lv===0){ev=null;cur=null;if(tag==='INDI'&&ref)cur=ind[ref]={id:newId(),nome:'',cognome:'',sesso:'',note:''};else if(tag==='FAM'&&ref)cur=fam[ref]={c:[],_fam:1};return}
+    if(!cur)return;
+    if(cur._fam){if(tag==='HUSB')cur.h=val.trim();if(tag==='WIFE')cur.w=val.trim();if(tag==='CHIL')cur.c.push(val.trim());return}
+    if(lv===1){ev=tag;if(tag==='NAME'){const nm=val.match(/^([^/]*)\/?([^/]*)\/?/);cur.nome=(nm?.[1]||'').trim();cur.cognome=(nm?.[2]||'').trim()}
+      if(tag==='SEX')cur.sesso=/^[MF]/.test(val)?val[0]:'';if(tag==='OCCU')cur.pro=val;if(tag==='NOTE'){cur.note+=(cur.note?'\n':'')+val;last='note'}else last=null}
+    if(lv===2){if(ev==='BIRT'&&tag==='DATE')cur.nd=pDate(val);if(ev==='BIRT'&&tag==='PLAC')cur.nl=val;if(ev==='DEAT'&&tag==='DATE')cur.md=pDate(val);if(ev==='DEAT'&&tag==='PLAC')cur.ml=val;if((tag==='CONT'||tag==='CONC')&&last==='note')cur.note+=(tag==='CONT'?'\n':'')+val}
+  });
+  Object.values(fam).forEach(f=>{const h=ind[f.h]?.id,w=ind[f.w]?.id;f.c.forEach(c=>{if(ind[c]){if(h)ind[c].padre=h;if(w)ind[c].madre=w}});if(h&&w){const H=ind[f.h];H.coniugi=[...new Set([...(H.coniugi||[]),w])]}});
+  return Object.values(ind);
+}
+async function save(name,data,type){
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.append(a);a.click();a.remove();$('ioMsg').textContent='Download avviato. Se non parte, usa Copia GEDCOM.'}catch(e){$('ioMsg').textContent='Download non disponibile qui: usa Copia GEDCOM.'}
+}
+const stamp=()=>{const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')};
+$('bIO').onclick=()=>{$('ioMsg').textContent=Object.keys(P).length+' persone nell\'albero.';$('dIO').showModal()};
+$('ioClose').onclick=()=>$('dIO').close();
+$('xGed').onclick=()=>save('albero-'+stamp()+'.ged',toGed(),'text/plain');
+$('xJson').onclick=()=>save('albero-'+stamp()+'.json',JSON.stringify(Object.values(P),null,1),'application/json');
+$('xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(toGed());$('ioMsg').textContent='GEDCOM copiato negli appunti.'}catch(e){$('ioMsg').textContent='Copia non consentita in questa vista.'}};
+$('iFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;const t=await f.text();let list=[];
+  try{if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);list=Array.isArray(j)?j:Object.values(j)}else list=fromGed(t)}catch(err){$('ioMsg').textContent='File non leggibile.';return}
+  list=list.filter(p=>p&&p.id&&(p.nome||p.cognome));
+  for(const p of list)await put(p);
+  if(!root&&list[0]){root=list[0].id;lsSet(LSR,root)}
+  $('ioMsg').textContent='Importate '+list.length+' persone.';e.target.value='';render();
+};
+
+/* ---------- boot ---------- */
+root=lsGet(LSR);render();
+const saved=lsGet(LSP)||ssGet(LSP);
+if(saved)login(saved,!!lsGet(LSP));else{$('login').style.display='grid';$('lPw').focus()}
+}
+</script>
+</body>
+</html>
