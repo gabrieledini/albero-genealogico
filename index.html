@@ -274,6 +274,10 @@ textarea{min-height:90px}
 .gn.rel.fan path{stroke:var(--acc);stroke-width:2}
 .fan text{font-family:Figtree,sans-serif;font-weight:600;fill:var(--ink);pointer-events:none}
 .fan .fy{font-weight:400;fill:var(--mut)}
+.gx{cursor:pointer}.gx rect{fill:var(--card);stroke:var(--leaf);stroke-width:1.5}.gx text{font:700 13px Figtree,sans-serif;fill:var(--leaf);pointer-events:none}
+.gx.on rect{fill:var(--leaf)}.gx.on text{fill:#fff}.gx:focus-visible{outline:none}.gx:focus-visible rect{stroke:var(--acc);stroke-width:3}
+#gSvg.srn .gx,#gSvg.focus .gx{opacity:.5}
+.fan.col path{stroke:var(--leaf);stroke-width:3;stroke-dasharray:6 3}
 .fe{fill:none;stroke:var(--line);stroke-dasharray:4 4}
 .fan:focus-visible{outline:none}.fan:focus-visible path{stroke:var(--acc);stroke-width:4}
 .leg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
@@ -287,7 +291,7 @@ textarea{min-height:90px}
       <h2>Grafo generale</h2>
       <span class="gsel"><select id="gMode" aria-label="Vista del grafo"><option value="tutti">Tutti</option><option value="famiglia">Famiglia vicina</option><option value="antenati">Antenati</option><option value="discendenti">Discendenti</option><option value="ventaglio">Ventaglio antenati</option></select><select id="gSurn" aria-label="Evidenzia un cognome"></select></span>
       <div class="gsrch"><input id="gQ" type="search" placeholder="Cerca nel grafo" autocomplete="off" aria-label="Cerca una persona nel grafo"><ul id="gRes"></ul></div>
-      <button id="gClose" autofocus>Chiudi</button>
+      <button id="gExp" hidden>Espandi tutto</button><button id="gClose" autofocus>Chiudi</button>
     </div>
     <p class="hint" id="gSum"></p>
     <div id="gStage">
@@ -603,6 +607,31 @@ function gCard(p,G,isIso){
 }
 const VIEWS={tutti:'Tutti',famiglia:'Famiglia vicina',antenati:'Antenati',discendenti:'Discendenti',ventaglio:'Ventaglio antenati'};
 let gMode=VIEWS[lsGet('albero-grafo-vista')]?lsGet('albero-grafo-vista'):'tutti',gFocus=null,gSurn='';
+// rami compressi: per ogni persona in gCol gli antenati sono nascosti
+const LSC='albero-grafo-compressi';
+let gCol=new Set((()=>{try{return JSON.parse(lsGet(LSC)||'[]')}catch(e){return[]}})());
+const saveCol=()=>lsSet(LSC,JSON.stringify([...gCol]));
+function ancestors(id,G){const A=new Set(),up=x=>(G.par[x]||[]).forEach(p=>{if(!A.has(p)){A.add(p);up(p)}});up(id);return A}
+// toglie gli antenati dei nodi compressi e i parenti collegati solo attraverso di loro
+function collapseFilter(ids,G,anchor){
+  const col=[...gCol].filter(c=>G.par[c]&&G.par[c].length);
+  if(!col.length)return{vis:ids,hid:0,rami:0};
+  const H=new Set();col.forEach(c=>ancestors(c,G).forEach(a=>H.add(a)));
+  const anchors=new Set(col.filter(c=>!H.has(c)));[anchor,root,gFocus].forEach(a=>{if(a&&G.par[a]&&!H.has(a))anchors.add(a)});
+  const vis=[];
+  G.comps.forEach(C=>{
+    if(!C.some(i=>H.has(i))){vis.push(...C);return}
+    const R=new Set(C.filter(i=>!H.has(i))),q=[...R].filter(i=>anchors.has(i)),seen=new Set(q);
+    for(let j=0;j<q.length;j++){const i=q[j];[...G.par[i],...G.ch[i],...G.sp[i]].forEach(x=>{if(R.has(x)&&!seen.has(x)){seen.add(x);q.push(x)}})}
+    vis.push(...q);
+  });
+  return{vis,hid:ids.length-vis.length,rami:col.filter(c=>!H.has(c)).length};
+}
+function gToggle(id){
+  if(!P[id])return;const before=gPos[id];
+  gCol.has(id)?gCol.delete(id):gCol.add(id);saveCol();drawGraph(true);
+  const after=gPos[id];if(before&&after){gT={...gT,x:gT.x+(before.x-after.x)*gT.k,y:gT.y+(before.y-after.y)*gT.k};gApply()}
+}
 // persone mostrate nelle viste centrate su una persona
 function subset(mode,f,FG){
   const S=new Set([f]),seenU=new Set(),seenD=new Set();
@@ -628,11 +657,12 @@ function drawGraph(keep){
   if(gSurn&&!cnt[gSurn])gSurn='';
   $('gSurn').innerHTML='<option value="">Evidenzia cognome…</option>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([c,n])=>`<option value="${esc(c)}">${esc(c)} (${n})</option>`).join('');
   $('gSurn').value=gSurn;
-  let shown;
+  let shown,hidden={hid:0,rami:0};
   if(gMode==='ventaglio'){gG=FG;shown=drawFan(f,iso)}
   else{
-    const sub=gMode==='tutti'?ids:subset(gMode,f,FG);
-    const G=gG=gMode==='tutti'?FG:buildGraph(sub,f),pos=gPos={},frames=[];let x0=GPAD,maxRows=0;
+    const sub0=gMode==='tutti'?ids:subset(gMode,f,FG),anc=gMode==='tutti'?root:f;
+    const cf=collapseFilter(sub0,gMode==='tutti'?FG:buildGraph(sub0,f),anc),sub=cf.vis;hidden=cf;
+    const G=gG=buildGraph(sub,anc),pos=gPos={},frames=[];let x0=GPAD,maxRows=0;
     G.order.forEach(k=>{const c=G.comps[k],start=k===G.mainK?(gMode==='tutti'?(root&&P[root]?root:c[0]):f):c[0];
       const r=layoutComp(start,G,pos,x0);frames.push({k,x:x0,w:r.w,rows:r.rows,n:c.length});x0+=r.w+GCG;maxRows=Math.max(maxRows,r.rows)});
     let F='',L='',S='',N='';
@@ -648,7 +678,11 @@ function drawGraph(keep){
         :`M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-34} ${b.x+GW/2} ${b.y-34} ${b.x+GW/2} ${b.y}`)+'"/>'}));
     sub.forEach(i=>{const {x,y}=pos[i];N+=`<foreignObject class="gn${gMode!=='tutti'&&i===f?' fc':''}" data-id="${esc(i)}" x="${x}" y="${y}" width="${GW}" height="${GH}">${gCard(P[i],FG,iso.has(i))}</foreignObject>`});
     gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+14;
-    view.innerHTML=F+L+S+N;shown=sub.length;
+    let X='';const ac={};
+    sub.forEach(i=>{if(!FG.par[i].length)return;const {x,y}=pos[i],on=gCol.has(i);
+      const n=on?(ac[i]=ac[i]||ancestors(i,FG).size):0,lab=on?'+'+n:'−',w=on?16+String(n).length*8+10:28;
+      X+=`<g class="gx${on?' on':''}" data-x="${esc(i)}" tabindex="0" role="button" aria-label="${esc((on?'Mostra i '+n+' antenati di ':'Nascondi gli antenati di ')+full(P[i]))}" transform="translate(${x+GW/2} ${y})"><title>${on?'Mostra antenati':'Nascondi antenati'}</title><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="11"/><text text-anchor="middle" dy=".36em">${lab}</text></g>`});
+    view.innerHTML=F+L+S+N+X;shown=sub.length;
   }
   if(gMode==='tutti'){
     const mainN=FG.comps[FG.mainK].length,groups=FG.comps.length-1;
@@ -658,6 +692,9 @@ function drawGraph(keep){
   }else $('gSum').innerHTML=`${esc(VIEWS[gMode])} di <b>${esc(full(P[f]))}</b> · ${pl(shown)}. Tocca un parente nel pannello per spostare la vista su di lui.`;
   $('gIso').innerHTML=gMode==='tutti'?[...iso].map(i=>P[i]).sort(byName).map(p=>`<button class="chip ${p.sesso||''}" data-gs="${esc(p.id)}">${esc(full(p))}${span(p)?' <small>('+esc(span(p))+')</small>':''}</button>`).join(''):'';
   if(!keep)gFit();
+  if(hidden.hid)$('gSum').insertAdjacentHTML('beforeend',` · <b>${hidden.hid} nascoste</b> in ${hidden.rami} ${hidden.rami===1?'ramo compresso':'rami compressi'}`);
+  $('gExp').hidden=!gCol.size;$('gExp').textContent='Espandi tutto ('+gCol.size+')';
+  if(gSel&&!gPos[gSel])gSel=null;
   gMark();gSheet();gSurnMark();
 }
 // ventaglio: la persona al centro, ogni anello è una generazione di antenati (padre a sinistra, madre a destra)
@@ -665,7 +702,7 @@ function drawFan(f,iso){
   const R=[0,70,155,240,330,420,505,590,675],MAXG=8,A0=-210,SPAN=240,rad=d=>d*Math.PI/180;
   const gens=[[f]];
   for(let g=1;g<MAXG;g++){const prev=gens[g-1],cur=[];let any=false;
-    for(let i=0;i<2**g;i++){const c=prev[i>>1],p=c&&P[c];const id=p?(i&1?p.madre:p.padre):null;cur[i]=id&&P[id]?id:(p?'':null);if(cur[i])any=true}
+    for(let i=0;i<2**g;i++){const c=prev[i>>1],p=c&&!gCol.has(c)&&P[c];const id=p?(i&1?p.madre:p.padre):null;cur[i]=id&&P[id]?id:(p?'':null);if(cur[i])any=true}
     if(!any)break;gens.push(cur)}
   const G=gens.length,maxR=R[G],pad=24,cx=maxR+pad,cy=maxR+pad;
   const pt=(r,a)=>[cx+r*Math.cos(rad(a)),cy+r*Math.sin(rad(a))];
@@ -688,7 +725,7 @@ function drawFan(f,iso){
     else{rot=am;if(rot<-90)rot+=180;len=r1-r0-12}
     const k=Math.floor(len/cw),thick=g<=2?r1-r0:rad(a1-a0)*rm,two=thick>fs*2.6&&span(p);
     const nm=trunc(full(p),k),sub=two?trunc(span(p),k):'';
-    out+=`<g class="gn fan ${p.sesso||'U'}${iso.has(id)?' iso':''}${id===f?' fc':''}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(full(p))}"><path d="${d}"/>`
+    out+=`<g class="gn fan ${p.sesso||'U'}${iso.has(id)?' iso':''}${id===f?' fc':''}${gCol.has(id)&&(P[p.padre]||P[p.madre])?' col':''}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(full(p))}"><path d="${d}"/>`
       +`<text transform="translate(${tx} ${ty}) rotate(${rot})" text-anchor="middle" style="font-size:${fs}px">`
       +(sub?`<tspan x="0" dy="-.15em">${esc(nm)}</tspan><tspan class="fy" x="0" dy="1.2em">${esc(sub)}</tspan>`:`<tspan x="0" dy=".35em">${esc(nm)}</tspan>`)+`</text></g>`;
   }
@@ -718,7 +755,7 @@ function gSheet(){
   $('gsBody').innerHTML=`<h2>${esc(full(p))}</h2>`
     +(isIso?`<p class="hint" style="color:var(--acc);font-weight:600;margin-top:6px">Non collegata all'albero principale: con «Modifica» indica un genitore, oppure aggiungi un figlio o un coniuge che ne faccia parte.</p>`:'')
     +`<dl class="facts">${f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')||'<dt>—</dt><dd>Nessun dato</dd>'}</dl>`
-    +`<div class="row"><button class="pri" data-ga="open">Apri scheda</button><button data-ga="edit">Modifica</button>${gMode!=='tutti'&&p.id!==gFocus?`<button data-ga="focus">Centra la vista qui</button>`:''}<button data-ga="root"${root===p.id?' disabled':''}>${root===p.id?'È la radice':'Parti da qui'}</button><button data-ga="del">Elimina</button></div>`
+    +`<div class="row"><button class="pri" data-ga="open">Apri scheda</button><button data-ga="edit">Modifica</button>${gMode!=='tutti'&&p.id!==gFocus?`<button data-ga="focus">Centra la vista qui</button>`:''}${P[p.padre]||P[p.madre]?`<button data-ga="col">${gCol.has(p.id)?'Mostra antenati':'Nascondi antenati'}</button>`:''}<button data-ga="root"${root===p.id?' disabled':''}>${root===p.id?'È la radice':'Parti da qui'}</button><button data-ga="del">Elimina</button></div>`
     +grp('Genitori',[P[p.padre],P[p.madre]].filter(Boolean))+grp('Coniugi',spouses(p.id).map(i=>P[i]))
     +grp('Figli',kids(p.id).sort((a,b)=>(a.nd||'').localeCompare(b.nd||'')))+grp('Fratelli e sorelle',sibs(p.id))
     +`<h3>Note e fonti</h3><div class="note">${esc(p.note||'—')}</div>`;
@@ -749,8 +786,8 @@ function gGo(id){if(!P[id])return;sel=id;$('dGraph').close();render();$('det').s
   const up=e=>{if(!pts.delete(e.pointerId))return;box.classList.remove('drag');snap()};
   addEventListener('pointerup',up);addEventListener('pointercancel',up);
   box.addEventListener('wheel',e=>{e.preventDefault();const p=rel(e);gZoomAt(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),p.x,p.y)},{passive:false});
-  box.addEventListener('click',e=>{if(moved){moved=false;return}const n=e.target.closest('.gn');gPick(n?n.dataset.id:null)});
-  box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.gn');if(n){e.preventDefault();gPick(n.dataset.id)}}});
+  box.addEventListener('click',e=>{if(moved){moved=false;return}const t=e.target.closest('.gx');if(t){gToggle(t.dataset.x);return}const n=e.target.closest('.gn');gPick(n?n.dataset.id:null)});
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest('.gx');if(t){e.preventDefault();gToggle(t.dataset.x);return}const n=e.target.closest('.gn');if(n){e.preventDefault();gPick(n.dataset.id)}}});
 }
 $('bGraph').onclick=()=>{$('gQ').value='';$('gRes').innerHTML='';gSel=null;gFocus=sel&&P[sel]?sel:null;$('dGraph').showModal();drawGraph(false)};
 $('gMode').onchange=()=>{gMode=$('gMode').value;lsSet('albero-grafo-vista',gMode);if(gSel)gFocus=gSel;drawGraph(false)};
@@ -759,6 +796,7 @@ $('gFit').onclick=gFit;
 $('gIn').onclick=()=>{const b=$('gBox');gZoomAt(1.3,b.clientWidth/2,b.clientHeight/2)};
 $('gOut').onclick=()=>{const b=$('gBox');gZoomAt(1/1.3,b.clientWidth/2,b.clientHeight/2)};
 $('gClose').onclick=()=>$('dGraph').close();
+$('gExp').onclick=()=>{gCol.clear();saveCol();drawGraph(false)};
 $('gsClose').onclick=()=>gPick(null);
 $('gIso').onclick=e=>{const b=e.target.closest('[data-gs]');if(b)gGoTo(b.dataset.gs)};
 $('gSheet').onclick=e=>{
@@ -767,6 +805,7 @@ $('gSheet').onclick=e=>{
   if(a.dataset.ga==='open')gGo(id);
   else if(a.dataset.ga==='edit')openEdit(id);
   else if(a.dataset.ga==='focus')gGoTo(id);
+  else if(a.dataset.ga==='col')gToggle(id);
   else if(a.dataset.ga==='root'){root=id;lsSet(LSR,root);render()}
   else if(a.dataset.ga==='del')askDelete(id);
 };

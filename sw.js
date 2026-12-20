@@ -1,6 +1,6 @@
 // Service worker: rende l'app installabile e apribile anche con rete assente.
 // I dati (/api/) non passano mai dalla cache: vengono sempre dal server.
-const CACHE = "albero-v3";
+const CACHE = "albero-v4";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon-32.png"];
 
 self.addEventListener("install", (e) => {
