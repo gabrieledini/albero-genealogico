@@ -43,6 +43,7 @@ header p{margin:4px 0 0;color:#b9d3c1;font-size:15px}
     <div class="tools">
       <button id="bNew" class="pri">+ Persona</button>
       <button id="bList">Elenco</button>
+      <button id="bGraph">Grafo</button>
       <button id="bIO">Esporta / importa</button>
       <button id="bOut">Esci</button>
     </div>
@@ -197,6 +198,40 @@ textarea{min-height:90px}
     <label>Importa file (.ged o .json)<input type="file" id="iFile" accept=".ged,.json,text/plain,application/json"></label>
     <p class="hint" id="ioMsg"></p>
     <div class="end"><span></span><button id="ioClose">Chiudi</button></div>
+  </div>
+</dialog>
+
+<style>
+#dGraph{width:96vw;max-width:96vw;height:92vh;max-height:92vh}
+#dGraph .dlg{height:100%;grid-template-rows:auto auto minmax(0,1fr) auto auto}
+.gtop{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.gtop .row{margin:0}
+#gSum{margin:0}#gSum b{color:var(--acc)}
+#gBox{overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;-webkit-overflow-scrolling:touch}
+#gBox svg{display:block}
+#gIso{margin:0;max-height:100px;overflow:auto}
+.node.iso rect{stroke:var(--acc);stroke-width:3;stroke-dasharray:7 4}
+.slnk{fill:none;stroke:var(--mut);stroke-width:1.6;stroke-dasharray:4 3}
+.gfr{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:5 5}
+.gfl{font:600 13px Figtree,sans-serif;fill:var(--acc)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
+.leg i{display:inline-block;width:22px;height:0;border-top:2px solid var(--leaf);vertical-align:middle;margin-right:5px}
+.leg i.s{border-top:2px dashed var(--mut)}
+.leg i.x{height:14px;border:2px dashed var(--acc);border-radius:4px}
+</style>
+<dialog id="dGraph">
+  <div class="dlg">
+    <div class="gtop">
+      <h2>Grafo generale</h2>
+      <span class="row"><button id="gOut" aria-label="Riduci">−</button><button id="gFit">Adatta</button><button id="gIn" aria-label="Ingrandisci">+</button></span>
+    </div>
+    <p class="hint" id="gSum"></p>
+    <div id="gBox"><svg id="gSvg" role="img" aria-label="Grafo di tutte le persone"></svg></div>
+    <div class="chips" id="gIso"></div>
+    <div class="end">
+      <span class="leg"><span><i></i>genitore – figlio</span><span><i class="s"></i>coniugi</span><span><i class="x"></i>non collegato all'albero principale</span></span>
+      <button id="gClose">Chiudi</button>
+    </div>
   </div>
 </dialog>
 
@@ -401,6 +436,101 @@ $('bList').onclick=()=>{$('q').value='';drawList();$('dList').showModal()};
 $('q').oninput=drawList;
 $('list').onclick=e=>{const b=e.target.closest('[data-go]');if(b){sel=b.dataset.go;$('dList').close();render()}};
 $('lClose').onclick=()=>$('dList').close();
+
+/* ---------- grafo generale ---------- */
+const GW=170,GH=46,GSX=14,GRY=64,GPAD=20,GTOP=30,GCG=70;
+let gz=1,gW=0,gH=0;
+function buildGraph(){
+  const ids=Object.keys(P),adj={},ch={},sp={},par={};
+  ids.forEach(i=>{adj[i]=new Set();ch[i]=[];sp[i]=new Set();par[i]=[]});
+  const link=(a,b)=>{adj[a].add(b);adj[b].add(a)};
+  const spAdd=(a,b)=>{if(a&&b&&a!==b&&P[a]&&P[b]){sp[a].add(b);sp[b].add(a);link(a,b)}};
+  ids.forEach(i=>{const p=P[i];
+    [...new Set([p.padre,p.madre])].forEach(x=>{if(x&&x!==i&&P[x]){ch[x].push(i);par[i].push(x);link(x,i)}});
+    if(p.padre&&p.madre)spAdd(p.padre,p.madre);
+    (p.coniugi||[]).forEach(x=>spAdd(i,x));
+  });
+  // gruppi di persone collegate tra loro (componenti connesse)
+  const comp={},comps=[];
+  ids.forEach(s=>{if(comp[s]!=null)return;const k=comps.length,c=[s];comp[s]=k;
+    for(let j=0;j<c.length;j++)adj[c[j]].forEach(x=>{if(comp[x]==null){comp[x]=k;c.push(x)}});comps.push(c)});
+  const mainK=root&&P[root]?comp[root]:comps.reduce((b,c,k)=>c.length>comps[b].length?k:b,0);
+  const order=comps.map((c,k)=>k).sort((a,b)=>a===mainK?-1:b===mainK?1:comps[b].length-comps[a].length);
+  return {ch,sp,par,comps,order,mainK};
+}
+function layoutComp(start,G,pos,x0){
+  // generazioni: genitori una riga sopra, figli una sotto, coniugi sulla stessa
+  const gen={[start]:0},q=[start];
+  for(let j=0;j<q.length;j++){const i=q[j],g=gen[i],step=d=>x=>{if(gen[x]==null){gen[x]=g+d;q.push(x)}};
+    G.par[i].forEach(step(-1));G.sp[i].forEach(step(0));G.ch[i].forEach(step(1))}
+  const mn=Math.min(...q.map(i=>gen[i])),rows=[];
+  q.forEach(i=>{gen[i]-=mn;(rows[gen[i]]=rows[gen[i]]||[]).push(i)});
+  // coppie (e catene di coniugi) restano affiancate
+  const units=rows.map(r=>{const seen=new Set(),us=[];r.forEach(s=>{if(seen.has(s))return;
+    const grp=[s];seen.add(s);for(let j=0;j<grp.length;j++)G.sp[grp[j]].forEach(x=>{if(!seen.has(x)&&gen[x]===gen[s]){seen.add(x);grp.push(x)}});
+    const deg=i=>[...G.sp[i]].filter(x=>grp.includes(x)).length,st=grp.reduce((a,b)=>deg(b)<deg(a)?b:a),u=[st],us2=new Set(u);
+    for(let j=0;j<u.length;j++)G.sp[u[j]].forEach(x=>{if(grp.includes(x)&&!us2.has(x)){us2.add(x);u.push(x)}});us.push(u)});return us});
+  const uw=u=>u.length*GW+(u.length-1)*GSX;
+  const bary=(u,cx,nb)=>{const v=[];u.forEach(i=>nb(i).forEach(x=>cx[x]!=null&&v.push(cx[x])));return v.length?v.reduce((a,b)=>a+b)/v.length:null};
+  const place=()=>{const cx={};units.forEach(us=>{let x=0;us.forEach(u=>u.forEach(i=>{cx[i]=x+GW/2;x+=GW+GSX}))});return cx};
+  const sortRow=(g,nb)=>{const cx=place();units[g]=units[g].map((u,j)=>{const b=bary(u,cx,nb);return{u,j,b:b==null?cx[u[0]]:b}}).sort((a,b)=>a.b-b.b||a.j-b.j).map(o=>o.u)};
+  for(let it=0;it<3;it++){for(let g=1;g<rows.length;g++)sortRow(g,i=>G.par[i]);for(let g=rows.length-2;g>=0;g--)sortRow(g,i=>G.ch[i])}
+  // posizione finale: ogni gruppo sotto i propri genitori, senza sovrapposizioni
+  const X={};
+  units.forEach(us=>{const bl=[];
+    us.forEach(u=>{const w=uw(u),b=bary(u,X,i=>G.par[i]),last=bl[bl.length-1];
+      const des=b!=null?b-w/2:last?last.x+last.w+GSX*2:0;
+      let cur={x:des,w,it:[{u,off:0,des}]};bl.push(cur);
+      while(bl.length>1){const pv=bl[bl.length-2];if(pv.x+pv.w+GSX*2<=cur.x)break;
+        const sh=pv.w+GSX*2;cur.it.forEach(t=>pv.it.push({u:t.u,off:t.off+sh,des:t.des}));pv.w=sh+cur.w;
+        pv.x=pv.it.reduce((a,t)=>a+t.des-t.off,0)/pv.it.length;bl.pop();cur=pv}});
+    bl.forEach(b=>b.it.forEach(t=>t.u.forEach((i,j)=>X[i]=b.x+t.off+j*(GW+GSX)+GW/2)))});
+  const minL=Math.min(...q.map(i=>X[i]))-GW/2,maxR=Math.max(...q.map(i=>X[i]))+GW/2;
+  q.forEach(i=>pos[i]={x:x0+X[i]-GW/2-minL,y:GPAD+GTOP+gen[i]*(GH+GRY)});
+  return {w:maxR-minL,rows:rows.length};
+}
+function drawGraph(){
+  const ids=Object.keys(P);
+  if(!ids.length){$('gSum').textContent='Nessuna persona.';$('gSvg').innerHTML='';$('gIso').innerHTML='';gW=gH=1;return}
+  const G=buildGraph(),pos={},frames=[];let x0=GPAD,maxRows=0;
+  G.order.forEach(k=>{const c=G.comps[k],start=k===G.mainK&&root&&P[root]?root:c[0];
+    const r=layoutComp(start,G,pos,x0);frames.push({k,x:x0,w:r.w,rows:r.rows,n:c.length});x0+=r.w+GCG;maxRows=Math.max(maxRows,r.rows)});
+  const iso=new Set();G.comps.forEach((c,k)=>{if(k!==G.mainK)c.forEach(i=>iso.add(i))});
+  let F='',L='',S='',N='';
+  frames.forEach(f=>{const h=GTOP+f.rows*(GH+GRY)-GRY+12;
+    if(f.k===G.mainK)F+=`<text class="gen" x="${f.x}" y="${GPAD+14}">Albero principale · ${f.n} ${f.n===1?'persona':'persone'}</text>`;
+    else F+=`<rect class="gfr" x="${f.x-10}" y="${GPAD}" width="${f.w+20}" height="${h}" rx="12"/><text class="gfl" x="${f.x}" y="${GPAD+20}">Non collegato · ${f.n} ${f.n===1?'persona':'persone'}</text>`});
+  ids.forEach(i=>{const ps=G.par[i];if(!ps.length)return;const c=pos[i],cx=c.x+GW/2,my=c.y-GRY/2;
+    const a=ps.map(x=>pos[x]);
+    const adjc=a.length===2&&a[0].y===a[1].y&&Math.abs(a[0].x-a[1].x)===GW+GSX;
+    const src=adjc?[{x:(a[0].x+a[1].x)/2+GW/2,y:a[0].y+GH/2}]:a.map(p=>({x:p.x+GW/2,y:p.y+GH}));
+    src.forEach(s=>L+=`<path class="lnk" d="M${s.x} ${s.y}V${my}H${cx}V${c.y}"/>`)});
+  ids.forEach(i=>G.sp[i].forEach(j=>{if(i>j)return;let a=pos[i],b=pos[j];if(a.x>b.x)[a,b]=[b,a];
+    S+=a.y===b.y&&b.x-a.x===GW+GSX?`<path class="slnk" d="M${a.x+GW} ${a.y+GH/2}H${b.x}"/>`
+      :`<path class="slnk" d="M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-28} ${b.x+GW/2} ${b.y-28} ${b.x+GW/2} ${b.y}"/>`}));
+  ids.forEach(i=>{const p=P[i],{x,y}=pos[i],nm=full(p),is=iso.has(i);
+    N+=`<g class="node ${p.sesso||'U'}${is?' iso':''}${i===root?' sel':''}" tabindex="0" role="button" data-id="${esc(i)}" aria-label="${esc(nm+(is?', non collegato':''))}"><rect x="${x}" y="${y}" width="${GW}" height="${GH}" rx="9"/><text class="n" x="${x+10}" y="${y+20}">${esc(nm.length>20?nm.slice(0,19)+'…':nm)}</text><text class="d" x="${x+10}" y="${y+37}">${esc([span(p),p.nl].filter(Boolean).join(' · ').slice(0,24))}</text></g>`});
+  gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+12;
+  const svg=$('gSvg');svg.setAttribute('viewBox',`0 0 ${gW} ${gH}`);svg.innerHTML=F+L+S+N;
+  const mainN=G.comps[G.mainK].length,groups=G.comps.length-1;
+  $('gSum').innerHTML=iso.size
+    ?`<b>${iso.size} ${iso.size===1?'persona non collegata':'persone non collegate'}</b> all'albero principale${root&&P[root]?' di '+esc(full(P[root])):''} (${groups} ${groups===1?'gruppo separato':'gruppi separati'}) · ${mainN} collegate. Toccane una per aprirla e collegarla.`
+    :`Tutte le ${mainN} persone sono collegate all'albero principale.`;
+  $('gIso').innerHTML=[...iso].map(i=>P[i]).sort(byName).map(chip).join('');
+}
+function gZoom(z){const b=$('gBox'),s=$('gSvg');const cx=(b.scrollLeft+b.clientWidth/2)/gz,cy=(b.scrollTop+b.clientHeight/2)/gz;
+  gz=Math.min(2,Math.max(.15,z));s.setAttribute('width',gW*gz);s.setAttribute('height',gH*gz);
+  b.scrollLeft=cx*gz-b.clientWidth/2;b.scrollTop=cy*gz-b.clientHeight/2}
+const gFitZ=()=>{const b=$('gBox');gZoom(Math.min(1,(b.clientWidth-4)/gW,(b.clientHeight-4)/gH))};
+function gGo(id){if(!P[id])return;sel=id;$('dGraph').close();render();$('det').scrollIntoView({behavior:'smooth'})}
+$('bGraph').onclick=()=>{$('dGraph').showModal();drawGraph();gz=1;gFitZ()};
+$('gFit').onclick=gFitZ;
+$('gIn').onclick=()=>gZoom(gz*1.25);
+$('gOut').onclick=()=>gZoom(gz/1.25);
+$('gClose').onclick=()=>$('dGraph').close();
+$('gSvg').addEventListener('click',e=>{const n=e.target.closest('.node');if(n)gGo(n.dataset.id)});
+$('gSvg').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.node');if(n){e.preventDefault();gGo(n.dataset.id)}}});
+$('gIso').onclick=e=>{const b=e.target.closest('[data-go]');if(b)gGo(b.dataset.go)};
 
 /* ---------- GEDCOM ---------- */
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
