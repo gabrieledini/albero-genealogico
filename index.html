@@ -204,7 +204,7 @@ textarea{min-height:90px}
       <button id="xJson">Scarica JSON</button>
       <button id="xCopy">Copia GEDCOM</button>
     </div>
-    <label>Importa file (.ged o .json)<input type="file" id="iFile" accept=".ged,.json,text/plain,application/json"></label>
+    <label>Importa file (.ged, .json o diagramma .bpmn)<input type="file" id="iFile" accept=".ged,.json,.bpmn,.xml,text/plain,application/json,text/xml"></label>
     <p class="hint" id="ioMsg"></p>
     <div class="end"><span></span><button id="ioClose">Chiudi</button></div>
   </div>
@@ -261,6 +261,21 @@ textarea{min-height:90px}
 @media(max-width:620px){#gSheet{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}.zctl{bottom:auto;top:10px}
   #dGraph .dlg{padding:10px;gap:8px}#gIso{max-height:52px}.leg>span:last-child{display:none}}
 #gIso{margin:0;max-height:96px;overflow:auto}
+.gsel{display:flex;gap:8px;flex-wrap:wrap}.gsel select{width:auto;min-width:0;max-width:200px;font-weight:600}
+.gn.fc .gc{box-shadow:0 0 0 3px var(--leaf)}
+#gSvg.srn .gn:not(.cs){opacity:.18}
+#gSvg.srn .gn.cs .gc{box-shadow:0 0 0 3px var(--leaf)}
+.fan{cursor:pointer}.fan path{fill:var(--bg);stroke:var(--card);stroke-width:2}
+.fan.M path{fill:var(--m)}.fan.F path{fill:var(--f)}
+.fan.iso path{stroke:var(--acc);stroke-dasharray:5 3}
+.fan.fc path{stroke:var(--leaf);stroke-width:3}
+.fan.cs path{stroke:var(--leaf);stroke-width:3}
+.gn.sel.fan path{stroke:var(--acc);stroke-width:4}
+.gn.rel.fan path{stroke:var(--acc);stroke-width:2}
+.fan text{font-family:Figtree,sans-serif;font-weight:600;fill:var(--ink);pointer-events:none}
+.fan .fy{font-weight:400;fill:var(--mut)}
+.fe{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.fan:focus-visible{outline:none}.fan:focus-visible path{stroke:var(--acc);stroke-width:4}
 .leg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
 .leg i{display:inline-block;width:22px;height:0;border-top:2px solid var(--leaf);vertical-align:middle;margin-right:5px}
 .leg i.s{border-top:2px dashed var(--mut)}
@@ -270,6 +285,7 @@ textarea{min-height:90px}
   <div class="dlg">
     <div class="gtop">
       <h2>Grafo generale</h2>
+      <span class="gsel"><select id="gMode" aria-label="Vista del grafo"><option value="tutti">Tutti</option><option value="famiglia">Famiglia vicina</option><option value="antenati">Antenati</option><option value="discendenti">Discendenti</option><option value="ventaglio">Ventaglio antenati</option></select><select id="gSurn" aria-label="Evidenzia un cognome"></select></span>
       <div class="gsrch"><input id="gQ" type="search" placeholder="Cerca nel grafo" autocomplete="off" aria-label="Cerca una persona nel grafo"><ul id="gRes"></ul></div>
       <button id="gClose" autofocus>Chiudi</button>
     </div>
@@ -525,13 +541,13 @@ $('lClose').onclick=()=>$('dList').close();
 /* ---------- grafo generale ---------- */
 const GW=230,GH=108,GSX=16,GRY=72,GPAD=30,GTOP=36,GCG=90;
 let gW=1,gH=1,gSel=null,gPos={},gG=null,gT={x:0,y:0,k:1};
-function buildGraph(){
-  const ids=Object.keys(P),adj={},ch={},sp={},par={};
+function buildGraph(ids=Object.keys(P),focus){
+  const IN=new Set(ids),adj={},ch={},sp={},par={};
   ids.forEach(i=>{adj[i]=new Set();ch[i]=[];sp[i]=new Set();par[i]=[]});
   const link=(a,b)=>{adj[a].add(b);adj[b].add(a)};
-  const spAdd=(a,b)=>{if(a&&b&&a!==b&&P[a]&&P[b]){sp[a].add(b);sp[b].add(a);link(a,b)}};
+  const spAdd=(a,b)=>{if(a&&b&&a!==b&&IN.has(a)&&IN.has(b)){sp[a].add(b);sp[b].add(a);link(a,b)}};
   ids.forEach(i=>{const p=P[i];
-    [...new Set([p.padre,p.madre])].forEach(x=>{if(x&&x!==i&&P[x]){ch[x].push(i);par[i].push(x);link(x,i)}});
+    [...new Set([p.padre,p.madre])].forEach(x=>{if(x&&x!==i&&IN.has(x)){ch[x].push(i);par[i].push(x);link(x,i)}});
     if(p.padre&&p.madre)spAdd(p.padre,p.madre);
     (p.coniugi||[]).forEach(x=>spAdd(i,x));
   });
@@ -539,7 +555,7 @@ function buildGraph(){
   const comp={},comps=[];
   ids.forEach(s=>{if(comp[s]!=null)return;const k=comps.length,c=[s];comp[s]=k;
     for(let j=0;j<c.length;j++)adj[c[j]].forEach(x=>{if(comp[x]==null){comp[x]=k;c.push(x)}});comps.push(c)});
-  const mainK=root&&P[root]?comp[root]:comps.reduce((b,c,k)=>c.length>comps[b].length?k:b,0);
+  const mainK=focus&&IN.has(focus)?comp[focus]:root&&IN.has(root)?comp[root]:comps.reduce((b,c,k)=>c.length>comps[b].length?k:b,0);
   const order=comps.map((c,k)=>k).sort((a,b)=>a===mainK?-1:b===mainK?1:comps[b].length-comps[a].length);
   return {ch,sp,par,comps,order,mainK};
 }
@@ -585,36 +601,106 @@ function gCard(p,G,isIso){
     +`<div class="gl">${nasc?'n. '+esc(nasc):'&#160;'}</div><div class="gl">${mort?'m. '+esc(mort):'&#160;'}</div>`
     +`<div class="gf"><span>${esc(p.pro||'—')}</span>${cnt?`<span class="ct">${cnt}</span>`:''}</div></div>`;
 }
+const VIEWS={tutti:'Tutti',famiglia:'Famiglia vicina',antenati:'Antenati',discendenti:'Discendenti',ventaglio:'Ventaglio antenati'};
+let gMode=VIEWS[lsGet('albero-grafo-vista')]?lsGet('albero-grafo-vista'):'tutti',gFocus=null,gSurn='';
+// persone mostrate nelle viste centrate su una persona
+function subset(mode,f,FG){
+  const S=new Set([f]),seenU=new Set(),seenD=new Set();
+  const up=(id,n)=>{if(n<=0||seenU.has(id))return;seenU.add(id);FG.par[id].forEach(p=>{S.add(p);up(p,n-1)})};
+  const down=(id,n)=>{if(n<=0||seenD.has(id))return;seenD.add(id);FG.ch[id].forEach(c=>{S.add(c);FG.par[c].forEach(p=>S.add(p));down(c,n-1)})};
+  if(mode==='antenati')up(f,99);
+  if(mode==='discendenti')down(f,99);
+  if(mode==='famiglia'){up(f,2);down(f,2);FG.sp[f].forEach(x=>S.add(x));FG.par[f].forEach(p=>FG.ch[p].forEach(s=>S.add(s)))}
+  return [...S];
+}
 function drawGraph(keep){
   const ids=Object.keys(P),view=$('gView');
   if(gSel&&!P[gSel])gSel=null;
+  if(gFocus&&!P[gFocus])gFocus=null;
+  $('gMode').value=gMode;
   if(!ids.length){$('gSum').textContent='Nessuna persona.';view.innerHTML='';$('gIso').innerHTML='';gW=gH=1;gG=null;gSheet();return}
-  const G=gG=buildGraph(),pos=gPos={},frames=[];let x0=GPAD,maxRows=0;
-  G.order.forEach(k=>{const c=G.comps[k],start=k===G.mainK&&root&&P[root]?root:c[0];
-    const r=layoutComp(start,G,pos,x0);frames.push({k,x:x0,w:r.w,rows:r.rows,n:c.length});x0+=r.w+GCG;maxRows=Math.max(maxRows,r.rows)});
-  const iso=new Set();G.comps.forEach((c,k)=>{if(k!==G.mainK)c.forEach(i=>iso.add(i))});
-  let F='',L='',S='',N='';
+  const FG=buildGraph(ids);
+  const iso=new Set();FG.comps.forEach((c,k)=>{if(k!==FG.mainK)c.forEach(i=>iso.add(i))});
+  const f=gFocus=gFocus||gSel||(root&&P[root]?root:ids[0]);
   const pl=n=>n+' '+(n===1?'persona':'persone');
-  frames.forEach(f=>{const h=GTOP+f.rows*(GH+GRY)-GRY+14;
-    if(f.k===G.mainK)F+=`<text class="gml" x="${f.x}" y="${GPAD+16}">Albero principale · ${pl(f.n)}</text>`;
-    else F+=`<rect class="gfr" x="${f.x-12}" y="${GPAD-4}" width="${f.w+24}" height="${h+4}" rx="14"/><text class="gfl" x="${f.x}" y="${GPAD+18}">Non collegato · ${pl(f.n)}</text>`});
-  ids.forEach(i=>{const ps=G.par[i];if(!ps.length)return;const c=pos[i],cx=c.x+GW/2,my=c.y-GRY/2,a=ps.map(x=>pos[x]);
-    const adjc=a.length===2&&a[0].y===a[1].y&&Math.abs(Math.abs(a[0].x-a[1].x)-(GW+GSX))<1;
-    const src=adjc?[{x:(a[0].x+a[1].x)/2+GW/2,y:a[0].y+GH/2,r:ps}]:a.map((p,j)=>({x:p.x+GW/2,y:p.y+GH,r:[ps[j]]}));
-    src.forEach(s=>L+=`<path class="lnk" data-r="${esc([...s.r,i].join(' '))}" d="M${s.x} ${s.y}V${my}H${cx}V${c.y}"/>`)});
-  ids.forEach(i=>G.sp[i].forEach(j=>{if(i>j)return;let a=pos[i],b=pos[j];if(a.x>b.x)[a,b]=[b,a];
-    S+=`<path class="slnk" data-r="${esc(i+' '+j)}" d="`+(Math.abs(a.y-b.y)<1&&Math.abs(b.x-a.x-(GW+GSX))<1?`M${a.x+GW} ${a.y+GH/2}H${b.x}`
-      :`M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-34} ${b.x+GW/2} ${b.y-34} ${b.x+GW/2} ${b.y}`)+'"/>'}));
-  ids.forEach(i=>{const {x,y}=pos[i];N+=`<foreignObject class="gn" data-id="${esc(i)}" x="${x}" y="${y}" width="${GW}" height="${GH}">${gCard(P[i],G,iso.has(i))}</foreignObject>`});
-  gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+14;
-  view.innerHTML=F+L+S+N;
-  const mainN=G.comps[G.mainK].length,groups=G.comps.length-1;
-  $('gSum').innerHTML=iso.size
-    ?`<b>${iso.size} ${iso.size===1?'persona non collegata':'persone non collegate'}</b> all'albero principale${root&&P[root]?' di '+esc(full(P[root])):''} (${groups} ${groups===1?'gruppo separato':'gruppi separati'}) · ${mainN} collegate.`
-    :`Tutte le ${mainN} persone sono collegate all'albero principale.`;
-  $('gIso').innerHTML=[...iso].map(i=>P[i]).sort(byName).map(p=>`<button class="chip ${p.sesso||''}" data-gs="${esc(p.id)}">${esc(full(p))}${span(p)?' <small>('+esc(span(p))+')</small>':''}</button>`).join('');
+  // elenco cognomi per il filtro
+  const cnt={};ids.forEach(i=>{const c=(P[i].cognome||'').trim();if(c)cnt[c]=(cnt[c]||0)+1});
+  if(gSurn&&!cnt[gSurn])gSurn='';
+  $('gSurn').innerHTML='<option value="">Evidenzia cognome…</option>'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([c,n])=>`<option value="${esc(c)}">${esc(c)} (${n})</option>`).join('');
+  $('gSurn').value=gSurn;
+  let shown;
+  if(gMode==='ventaglio'){gG=FG;shown=drawFan(f,iso)}
+  else{
+    const sub=gMode==='tutti'?ids:subset(gMode,f,FG);
+    const G=gG=gMode==='tutti'?FG:buildGraph(sub,f),pos=gPos={},frames=[];let x0=GPAD,maxRows=0;
+    G.order.forEach(k=>{const c=G.comps[k],start=k===G.mainK?(gMode==='tutti'?(root&&P[root]?root:c[0]):f):c[0];
+      const r=layoutComp(start,G,pos,x0);frames.push({k,x:x0,w:r.w,rows:r.rows,n:c.length});x0+=r.w+GCG;maxRows=Math.max(maxRows,r.rows)});
+    let F='',L='',S='',N='';
+    frames.forEach(fr=>{const h=GTOP+fr.rows*(GH+GRY)-GRY+14;
+      if(fr.k===G.mainK)F+=`<text class="gml" x="${fr.x}" y="${GPAD+16}">${gMode==='tutti'?'Albero principale':esc(VIEWS[gMode]+(gMode==='famiglia'?' di ':' di ')+full(P[f]))} · ${pl(fr.n)}</text>`;
+      else F+=`<rect class="gfr" x="${fr.x-12}" y="${GPAD-4}" width="${fr.w+24}" height="${h+4}" rx="14"/><text class="gfl" x="${fr.x}" y="${GPAD+18}">Non collegato · ${pl(fr.n)}</text>`});
+    sub.forEach(i=>{const ps=G.par[i];if(!ps.length)return;const c=pos[i],cx=c.x+GW/2,my=c.y-GRY/2,a=ps.map(x=>pos[x]);
+      const adjc=a.length===2&&a[0].y===a[1].y&&Math.abs(Math.abs(a[0].x-a[1].x)-(GW+GSX))<1;
+      const src=adjc?[{x:(a[0].x+a[1].x)/2+GW/2,y:a[0].y+GH/2,r:ps}]:a.map((p,j)=>({x:p.x+GW/2,y:p.y+GH,r:[ps[j]]}));
+      src.forEach(s=>L+=`<path class="lnk" data-r="${esc([...s.r,i].join(' '))}" d="M${s.x} ${s.y}V${my}H${cx}V${c.y}"/>`)});
+    sub.forEach(i=>G.sp[i].forEach(j=>{if(i>j)return;let a=pos[i],b=pos[j];if(a.x>b.x)[a,b]=[b,a];
+      S+=`<path class="slnk" data-r="${esc(i+' '+j)}" d="`+(Math.abs(a.y-b.y)<1&&Math.abs(b.x-a.x-(GW+GSX))<1?`M${a.x+GW} ${a.y+GH/2}H${b.x}`
+        :`M${a.x+GW/2} ${a.y}C${a.x+GW/2} ${a.y-34} ${b.x+GW/2} ${b.y-34} ${b.x+GW/2} ${b.y}`)+'"/>'}));
+    sub.forEach(i=>{const {x,y}=pos[i];N+=`<foreignObject class="gn${gMode!=='tutti'&&i===f?' fc':''}" data-id="${esc(i)}" x="${x}" y="${y}" width="${GW}" height="${GH}">${gCard(P[i],FG,iso.has(i))}</foreignObject>`});
+    gW=x0-GCG+GPAD;gH=GPAD+GTOP+maxRows*(GH+GRY)-GRY+GPAD+14;
+    view.innerHTML=F+L+S+N;shown=sub.length;
+  }
+  if(gMode==='tutti'){
+    const mainN=FG.comps[FG.mainK].length,groups=FG.comps.length-1;
+    $('gSum').innerHTML=iso.size
+      ?`<b>${iso.size} ${iso.size===1?'persona non collegata':'persone non collegate'}</b> all'albero principale${root&&P[root]?' di '+esc(full(P[root])):''} (${groups} ${groups===1?'gruppo separato':'gruppi separati'}) · ${mainN} collegate.`
+      :`Tutte le ${mainN} persone sono collegate all'albero principale.`;
+  }else $('gSum').innerHTML=`${esc(VIEWS[gMode])} di <b>${esc(full(P[f]))}</b> · ${pl(shown)}. Tocca un parente nel pannello per spostare la vista su di lui.`;
+  $('gIso').innerHTML=gMode==='tutti'?[...iso].map(i=>P[i]).sort(byName).map(p=>`<button class="chip ${p.sesso||''}" data-gs="${esc(p.id)}">${esc(full(p))}${span(p)?' <small>('+esc(span(p))+')</small>':''}</button>`).join(''):'';
   if(!keep)gFit();
-  gMark();gSheet();
+  gMark();gSheet();gSurnMark();
+}
+// ventaglio: la persona al centro, ogni anello è una generazione di antenati (padre a sinistra, madre a destra)
+function drawFan(f,iso){
+  const R=[0,70,155,240,330,420,505,590,675],MAXG=8,A0=-210,SPAN=240,rad=d=>d*Math.PI/180;
+  const gens=[[f]];
+  for(let g=1;g<MAXG;g++){const prev=gens[g-1],cur=[];let any=false;
+    for(let i=0;i<2**g;i++){const c=prev[i>>1],p=c&&P[c];const id=p?(i&1?p.madre:p.padre):null;cur[i]=id&&P[id]?id:(p?'':null);if(cur[i])any=true}
+    if(!any)break;gens.push(cur)}
+  const G=gens.length,maxR=R[G],pad=24,cx=maxR+pad,cy=maxR+pad;
+  const pt=(r,a)=>[cx+r*Math.cos(rad(a)),cy+r*Math.sin(rad(a))];
+  const pos=gPos={};let out='',n=0;
+  const trunc=(s,k)=>s.length>k?s.slice(0,Math.max(1,k-1))+'…':s;
+  for(let g=0;g<G;g++)for(let i=0;i<2**g;i++){
+    const id=gens[g][i];if(id==null)continue;
+    const a0=A0+i*SPAN/2**g,a1=a0+SPAN/2**g,am=(a0+a1)/2,r0=R[g],r1=R[g+1],rm=(r0+r1)/2;
+    let d;
+    if(g===0)d=`M${cx-r1} ${cy}a${r1} ${r1} 0 1 0 ${2*r1} 0a${r1} ${r1} 0 1 0 ${-2*r1} 0Z`;
+    else{const[p1,p2,p3,p4]=[pt(r1,a0),pt(r1,a1),pt(r0,a1),pt(r0,a0)],la=a1-a0>180?1:0;
+      d=`M${p1}A${r1} ${r1} 0 ${la} 1 ${p2}L${p3}A${r0} ${r0} 0 ${la} 0 ${p4}Z`}
+    if(id===''){out+=`<path class="fe" d="${d}"/>`;continue}
+    const p=P[id],[tx,ty]=g?pt(rm,am):[cx,cy];n++;
+    pos[id]={x:tx-GW/2,y:ty-GH/2};
+    const fs=[15,14,13,12,11,10,10,9][g],cw=fs*.56;
+    let rot=0,len;
+    if(g===0){len=2*r1-16}
+    else if(g<=2){rot=am+90;if(rot>90)rot-=180;if(rot<-90)rot+=180;len=rad(a1-a0)*rm-10}
+    else{rot=am;if(rot<-90)rot+=180;len=r1-r0-12}
+    const k=Math.floor(len/cw),thick=g<=2?r1-r0:rad(a1-a0)*rm,two=thick>fs*2.6&&span(p);
+    const nm=trunc(full(p),k),sub=two?trunc(span(p),k):'';
+    out+=`<g class="gn fan ${p.sesso||'U'}${iso.has(id)?' iso':''}${id===f?' fc':''}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(full(p))}"><path d="${d}"/>`
+      +`<text transform="translate(${tx} ${ty}) rotate(${rot})" text-anchor="middle" style="font-size:${fs}px">`
+      +(sub?`<tspan x="0" dy="-.15em">${esc(nm)}</tspan><tspan class="fy" x="0" dy="1.2em">${esc(sub)}</tspan>`:`<tspan x="0" dy=".35em">${esc(nm)}</tspan>`)+`</text></g>`;
+  }
+  const labels=['','Genitori','Nonni','Bisnonni','Trisavoli','4° grado','5° grado','6° grado'];
+  for(let g=1;g<G;g++){const[x,y]=pt((R[g]+R[g+1])/2,A0+SPAN+4);out+=`<text class="gen" x="${x}" y="${y}" transform="rotate(${A0+SPAN+94} ${x} ${y})" text-anchor="middle">${labels[g]}</text>`}
+  gW=2*cx;gH=cy+maxR*Math.sin(rad(30))+pad+30;
+  $('gView').innerHTML=out;
+  return n;
+}
+function gSurnMark(){
+  $('gSvg').classList.toggle('srn',!!gSurn);
+  $('gView').querySelectorAll('.gn').forEach(n=>n.classList.toggle('cs',!!gSurn&&(P[n.dataset.id]?.cognome||'').trim()===gSurn));
 }
 function gMark(){
   const s=gSel,rel=new Set();
@@ -632,7 +718,7 @@ function gSheet(){
   $('gsBody').innerHTML=`<h2>${esc(full(p))}</h2>`
     +(isIso?`<p class="hint" style="color:var(--acc);font-weight:600;margin-top:6px">Non collegata all'albero principale: con «Modifica» indica un genitore, oppure aggiungi un figlio o un coniuge che ne faccia parte.</p>`:'')
     +`<dl class="facts">${f.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')||'<dt>—</dt><dd>Nessun dato</dd>'}</dl>`
-    +`<div class="row"><button class="pri" data-ga="open">Apri scheda</button><button data-ga="edit">Modifica</button><button data-ga="root"${root===p.id?' disabled':''}>${root===p.id?'È la radice':'Parti da qui'}</button><button data-ga="del">Elimina</button></div>`
+    +`<div class="row"><button class="pri" data-ga="open">Apri scheda</button><button data-ga="edit">Modifica</button>${gMode!=='tutti'&&p.id!==gFocus?`<button data-ga="focus">Centra la vista qui</button>`:''}<button data-ga="root"${root===p.id?' disabled':''}>${root===p.id?'È la radice':'Parti da qui'}</button><button data-ga="del">Elimina</button></div>`
     +grp('Genitori',[P[p.padre],P[p.madre]].filter(Boolean))+grp('Coniugi',spouses(p.id).map(i=>P[i]))
     +grp('Figli',kids(p.id).sort((a,b)=>(a.nd||'').localeCompare(b.nd||'')))+grp('Fratelli e sorelle',sibs(p.id))
     +`<h3>Note e fonti</h3><div class="note">${esc(p.note||'—')}</div>`;
@@ -647,7 +733,7 @@ function gCenter(id){
   gT={k,x:cx-(p.x+GW/2)*k,y:cy-(p.y+GH/2)*k};gApply();
 }
 function gPick(id){gSel=id&&P[id]?id:null;gMark();gSheet()}
-function gGoTo(id){gPick(id);gCenter(id)}
+function gGoTo(id){if(!P[id])return;if(gMode!=='tutti'&&id!==gFocus){gFocus=id;gSel=id;drawGraph(false);return}gPick(id);gCenter(id)}
 function gGo(id){if(!P[id])return;sel=id;$('dGraph').close();render();$('det').scrollIntoView({behavior:'smooth'})}
 { // trascinamento, rotellina e zoom a due dita
   const box=$('gBox'),pts=new Map();let st=null,moved=false;
@@ -666,7 +752,9 @@ function gGo(id){if(!P[id])return;sel=id;$('dGraph').close();render();$('det').s
   box.addEventListener('click',e=>{if(moved){moved=false;return}const n=e.target.closest('.gn');gPick(n?n.dataset.id:null)});
   box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const n=e.target.closest('.gn');if(n){e.preventDefault();gPick(n.dataset.id)}}});
 }
-$('bGraph').onclick=()=>{$('gQ').value='';$('gRes').innerHTML='';gSel=null;$('dGraph').showModal();drawGraph(false)};
+$('bGraph').onclick=()=>{$('gQ').value='';$('gRes').innerHTML='';gSel=null;gFocus=sel&&P[sel]?sel:null;$('dGraph').showModal();drawGraph(false)};
+$('gMode').onchange=()=>{gMode=$('gMode').value;lsSet('albero-grafo-vista',gMode);if(gSel)gFocus=gSel;drawGraph(false)};
+$('gSurn').onchange=()=>{gSurn=$('gSurn').value;gSurnMark()};
 $('gFit').onclick=gFit;
 $('gIn').onclick=()=>{const b=$('gBox');gZoomAt(1.3,b.clientWidth/2,b.clientHeight/2)};
 $('gOut').onclick=()=>{const b=$('gBox');gZoomAt(1/1.3,b.clientWidth/2,b.clientHeight/2)};
@@ -678,6 +766,7 @@ $('gSheet').onclick=e=>{
   const a=e.target.closest('[data-ga]');if(!a||!P[gSel])return;const id=gSel;
   if(a.dataset.ga==='open')gGo(id);
   else if(a.dataset.ga==='edit')openEdit(id);
+  else if(a.dataset.ga==='focus')gGoTo(id);
   else if(a.dataset.ga==='root'){root=id;lsSet(LSR,root);render()}
   else if(a.dataset.ga==='del')askDelete(id);
 };
@@ -727,6 +816,78 @@ function fromGed(txt){
   Object.values(fam).forEach(f=>{const h=ind[f.h]?.id,w=ind[f.w]?.id;f.c.forEach(c=>{if(ind[c]){if(h)ind[c].padre=h;if(w)ind[c].madre=w}});if(h&&w){const H=ind[f.h];H.coniugi=[...new Set([...(H.coniugi||[]),w])]}});
   return Object.values(ind);
 }
+/* ---------- import da diagramma BPMN ----------
+   ogni task è una persona ("Nome Cognome - Luogo - Anno - Professione", separatori " - " o ",");
+   ogni freccia (sequenceFlow) va da un genitore al figlio. Sesso e cognomi mancanti sono dedotti
+   e segnalati nelle note. */
+function fromBpmn(txt){
+  const dec=s=>s.replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(m,n)=>String.fromCharCode(parseInt(n,16)))
+    .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  const attr=(a,k)=>{const m=a.match(new RegExp('\\b'+k+'="([^"]*)"'));return m?dec(m[1]):''};
+  const T={},par={},kidsOf={};
+  for(const m of txt.matchAll(/<(?:[\w-]+:)?task\b([^>]*)>/g)){const id=attr(m[1],'id');if(id)T[id]={bid:id,raw:attr(m[1],'name').replace(/\s+/g,' ').trim(),inf:[]}}
+  for(const m of txt.matchAll(/<(?:[\w-]+:)?sequenceFlow\b([^>]*)>/g)){const s=attr(m[1],'sourceRef'),t=attr(m[1],'targetRef');
+    if(T[s]&&T[t]&&s!==t){(par[t]=par[t]||[]).includes(s)||par[t].push(s);(kidsOf[s]=kidsOf[s]||[]).includes(t)||kidsOf[s].push(t)}}
+  const parts=r=>r.split(/\s*,\s*|\s+-\s+/).map(s=>s.trim()).filter(Boolean);
+  const isYr=s=>/^(ca\.?\s*)?\d{4}$/i.test(s);
+  const L=Object.values(T);
+  // luoghi: secondo campo delle etichette con almeno tre campi
+  const places=new Set();L.forEach(t=>{const p=parts(t.raw);if(p.length>=3&&!isYr(p[1]))places.add(p[1].toLowerCase())});
+  const PART=/^(de|del|della|dei|degli|di|da|dal|dalla|lo|la|le|van|von)$/i;
+  const split=n=>{const w=n.split(' ').filter(Boolean);if(w.length<2)return null;let i=w.length-1;while(i>1&&PART.test(w[i-1]))i--;return{nome:w.slice(0,i).join(' '),cognome:w.slice(i).join(' ')}};
+  const surn=new Set();L.forEach(t=>{const s=split(parts(t.raw)[0]?.replace(/\?/g,'').trim()||'');if(s)surn.add(s.cognome.toLowerCase())});
+  const GIVEN_I=new Set(['luigi','giovanni','gianni','dani','remigi']);
+  L.forEach(t=>{
+    const p=parts(t.raw);let n=(p[0]||'').replace(/\?/g,'').replace(/\s+/g,' ').trim();if(n)n=n[0].toUpperCase()+n.slice(1);
+    const rest=p.slice(1),yr=rest.find(isYr),oth=rest.filter(s=>!isYr(s));
+    t.nl=oth[0]&&places.has(oth[0].toLowerCase())?oth.shift():'';t.pro=oth.join(', ');t.yr=yr?yr.replace(/^ca\.?\s*/i,''):'';
+    const s=split(n);
+    if(s){t.nome=s.nome;t.cognome=s.cognome}
+    else if(n&&(surn.has(n.toLowerCase())||(/i$/i.test(n)&&!GIVEN_I.has(n.toLowerCase())))){t.nome='';t.cognome=n}
+    else{t.nome=n;t.cognome=''}
+  });
+  // sesso dal nome, poi dalla professione
+  const F_X=new Set(['alice','micol','jacqueline','celeste','beatrice','adele','rachele','ester','iris','ines','agnese','irene','matilde','clotilde','carmen','noemi','miriam','ruth']);
+  const M_X=new Set(['andrea','luca','mattia','nicola','elia','enea','battista','samuele','annibale','cesare','giuseppe','daniele','gabriele','emanuele','michele','raffaele','salvatore','ercole','oreste','achille','davide','simone','pasquale','natale','fedele','valter','walter','oscar','igor']);
+  const NEUTRO=new Set(['geometra','guardia','artista','autista','pianista','giornalista','farmacista','dentista','collega']);
+  L.forEach(t=>{
+    const f=(t.nome||'').split(' ')[0].toLowerCase(),w=(t.pro||'').split(' ')[0].toLowerCase();
+    if(f)t.sesso=F_X.has(f)?'F':M_X.has(f)?'M':/a$/.test(f)?'F':/[oi]$/.test(f)?'M':'';
+    if(!t.sesso&&w){if(/a$/.test(w)&&!NEUTRO.has(w))t.sesso='F';else if(/o$/.test(w))t.sesso='M';if(t.sesso)t.inf.push('sesso dedotto dalla professione')}
+  });
+  const opp={M:'F',F:'M'};
+  for(let it=0;it<6;it++){
+    Object.entries(par).forEach(([c,ps])=>{
+      const ch=T[c],[a,b]=ps.map(x=>T[x]);
+      if(a&&b){
+        if(a.sesso&&!b.sesso){b.sesso=opp[a.sesso];b.inf.push('sesso dedotto dal coniuge')}
+        else if(b.sesso&&!a.sesso){a.sesso=opp[b.sesso];a.inf.push('sesso dedotto dal coniuge')}
+        else if(!a.sesso&&!b.sesso&&ch.cognome){const fa=a.cognome===ch.cognome?a:b.cognome===ch.cognome?b:null;
+          if(fa){const mo=fa===a?b:a;fa.sesso='M';mo.sesso='F';fa.inf.push('sesso dedotto dal cognome del figlio');mo.inf.push('sesso dedotto dal coniuge')}}
+      }
+      // il cognome passa dal padre al figlio (e viceversa, se manca al padre)
+      const fa=ps.map(x=>T[x]).find(x=>x.sesso==='M');
+      if(fa){
+        if(!ch.cognome&&fa.cognome){ch.cognome=fa.cognome;ch.inf.push('cognome dedotto dal padre')}
+        else if(!fa.cognome&&ch.cognome){fa.cognome=ch.cognome;fa.inf.push('cognome dedotto dal figlio')}
+      }
+    });
+  }
+  // anni: se il genitore risulta "nato" dopo (o quasi) il figlio, l'anno non è una nascita
+  L.forEach(t=>{t.nd=t.yr});
+  Object.entries(par).forEach(([c,ps])=>ps.forEach(x=>{const p=T[x],ch=T[c];
+    if(p.nd&&ch.yr&&+p.nd>+ch.yr-12){p.inf.push('anno '+p.nd+' incoerente con il figlio del '+ch.yr+': non usato come nascita');p.nd=''}}));
+  const pid=t=>'bp_'+t.bid;
+  return L.map(t=>{
+    const ps=(par[t.bid]||[]).map(x=>T[x]);let padre='',madre='';
+    const m=ps.filter(x=>x.sesso==='M'),f=ps.filter(x=>x.sesso==='F'),u=ps.filter(x=>!x.sesso);
+    if(m.length<=1&&f.length<=1){padre=m[0]?pid(m[0]):'';madre=f[0]?pid(f[0]):'';
+      u.forEach(x=>{if(!padre){padre=pid(x);t.inf.push('padre/madre da verificare')}else if(!madre){madre=pid(x);t.inf.push('padre/madre da verificare')}})}
+    else{padre=pid(ps[0]);madre=ps[1]?pid(ps[1]):'';t.inf.push('genitori dello stesso sesso nel diagramma: padre/madre da verificare')}
+    const note=['Dal diagramma: «'+t.raw+'»'].concat(t.inf.length?['Da verificare: '+[...new Set(t.inf)].join('; ')+'.']:[]).join('\n');
+    return {id:pid(t),nome:t.nome||(t.cognome?'':'N.N.'),cognome:t.cognome,sesso:t.sesso||'',nd:t.nd,nl:t.nl,md:'',ml:'',pro:t.pro,note,padre,madre,agg:new Date().toISOString()};
+  }).map(p=>(p.nome||p.cognome)?p:{...p,nome:'N.N.'});
+}
 async function save(name,data,type){
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.append(a);a.click();a.remove();$('ioMsg').textContent='Download avviato. Se non parte, usa Copia GEDCOM.'}catch(e){$('ioMsg').textContent='Download non disponibile qui: usa Copia GEDCOM.'}
 }
@@ -738,11 +899,13 @@ $('xJson').onclick=()=>save('albero-'+stamp()+'.json',JSON.stringify(Object.valu
 $('xCopy').onclick=async()=>{try{await navigator.clipboard.writeText(toGed());$('ioMsg').textContent='GEDCOM copiato negli appunti.'}catch(e){$('ioMsg').textContent='Copia non consentita in questa vista.'}};
 $('iFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;const t=await f.text();let list=[];
-  try{if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);list=Array.isArray(j)?j:Object.values(j)}else list=fromGed(t)}catch(err){$('ioMsg').textContent='File non leggibile.';return}
+  const bpmn=/\.bpmn$/i.test(f.name)||/<(?:[\w-]+:)?definitions[\s>]/.test(t);
+  try{if(bpmn)list=fromBpmn(t);else if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);list=Array.isArray(j)?j:Object.values(j)}else list=fromGed(t)}catch(err){$('ioMsg').textContent='File non leggibile.';return}
   list=list.filter(p=>p&&p.id&&(p.nome||p.cognome));
   for(const p of list)await put(p);
   if(!root&&list[0]){root=list[0].id;lsSet(LSR,root)}
-  $('ioMsg').textContent='Importate '+list.length+' persone.';e.target.value='';render();
+  const dub=bpmn?list.filter(p=>/Da verificare/.test(p.note||'')).length:0;
+  $('ioMsg').textContent='Importate '+list.length+' persone.'+(dub?' '+dub+' hanno dati dedotti: li trovi in «Note e fonti» alla voce «Da verificare».':'');e.target.value='';render();
 };
 
 /* ---------- PWA: installazione ---------- */
